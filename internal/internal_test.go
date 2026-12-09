@@ -3647,3 +3647,46 @@ func TestWellKnownAdvertisesSignedMetadata(t *testing.T) {
 		t.Errorf("access_evaluation_endpoint = %q, want %q", got, want)
 	}
 }
+
+// A body that is not a single JSON text must be rejected. json.Decoder.Decode
+// stops at the first value, so without an EOF check {"..."}xyz and two objects
+// in a row were evaluated as if only the first one were there (AuthZEN 1.0
+// Section 10.1 requires one application/json body).
+func TestEvaluationRejectsTrailingData(t *testing.T) {
+	p := testPlugin(t, `
+		package authzen
+		default allow = false
+		allow if input.subject.id == "alice@example.com"
+	`)
+
+	valid := `{"subject":{"type":"user","id":"alice@example.com"},"resource":{"type":"account","id":"1"},"action":{"name":"can_read"}}`
+
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{name: "valid body", body: valid},
+		{name: "trailing text", body: valid + `xyz`},
+		{name: "second object", body: valid + valid},
+		{name: "trailing whitespace is fine", body: valid + " \n\t"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/access/v1/evaluation", bytes.NewBufferString(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+
+			p.handleEvaluation(w, req)
+
+			wantTrailing := tc.name == "trailing text" || tc.name == "second object"
+			if wantTrailing {
+				if w.Code != http.StatusBadRequest {
+					t.Fatalf("expected 400 for %q, got %d: %s", tc.name, w.Code, w.Body.String())
+				}
+				return
+			}
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected 200 for %q, got %d: %s", tc.name, w.Code, w.Body.String())
+			}
+		})
+	}
+}
