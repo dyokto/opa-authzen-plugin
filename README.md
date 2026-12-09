@@ -4,14 +4,41 @@
 
 [![CI](https://github.com/dyokto/opa-authzen-plugin/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/dyokto/opa-authzen-plugin/actions/workflows/ci.yaml) [![Release](https://img.shields.io/github/v/release/dyokto/opa-authzen-plugin?logo=github)](https://github.com/dyokto/opa-authzen-plugin/releases/latest) [![Go Reference](https://pkg.go.dev/badge/github.com/dyokto/opa-authzen-plugin.svg)](https://pkg.go.dev/github.com/dyokto/opa-authzen-plugin) [![Go Report Card](https://goreportcard.com/badge/github.com/dyokto/opa-authzen-plugin)](https://goreportcard.com/report/github.com/dyokto/opa-authzen-plugin) [![License](https://img.shields.io/github/license/dyokto/opa-authzen-plugin)](LICENSE)
 
-An extended version of OPA (**OPA-AuthZEN**) that implements the [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html) as a native OPA plugin.
+An extended version of OPA (**OPA-AuthZEN**) that implements the [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html) as a native OPA plugin. It is not a gateway or a sidecar in front of OPA: it makes OPA itself serve the AuthZEN endpoints.
 
-> **Looking for `opa-authzen`?** This is it. The repository and Go module are both named **`opa-authzen-plugin`** — import path `github.com/dyokto/opa-authzen-plugin` (v0.12.1 and earlier: `github.com/kanywst/opa-authzen-plugin`). The `-plugin` suffix is load-bearing: this is not a gateway or a sidecar in front of OPA, it is a plugin that makes OPA itself serve the AuthZEN endpoints.
+If you are looking for `opa-authzen`, this is it: the repository and Go module are both named `opa-authzen-plugin`, with import path `github.com/dyokto/opa-authzen-plugin` (`github.com/kanywst/opa-authzen-plugin` for v0.12.1 and earlier).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
   <img alt="opa-authzen-plugin running the example Rego policy: a POST to /access/v1/evaluation for bob deleting doc-1 returns decision false, the same request from alice with the admin role returns decision true, and an action search for bob on doc-1 lists only read" src="demo/demo-light.gif" width="800">
 </picture>
+
+## Quick Start
+
+The [quick start](docs/quickstart.md) installs the plugin, starts it with the policy in [example/](example/), and sends one denied and one allowed evaluation request. Docs site: <https://dyokto.github.io/opa-authzen-plugin/>.
+
+```bash
+make build
+./opa-authzen-plugin run --server --config-file example/config.yaml example/policy.rego
+```
+
+This starts OPA on `:8181` with the AuthZEN endpoints registered on the same server.
+
+```bash
+curl -s -X POST http://localhost:8181/access/v1/evaluation \
+  -H "Content-Type: application/json" \
+  -d '{
+    "subject": {"type": "user", "id": "alice", "properties": {"role": "admin"}},
+    "resource": {"type": "document", "id": "doc-123"},
+    "action": {"name": "delete"}
+  }'
+```
+
+The response should be:
+
+```json
+{"decision":true}
+```
 
 ## Architecture
 
@@ -51,7 +78,7 @@ An extended version of OPA (**OPA-AuthZEN**) that implements the [OpenID AuthZEN
 └──────────────────────────────────────────────────┘
 ```
 
-The plugin registers AuthZEN endpoints directly on OPA's own HTTP server (`:8181`) using OPA's `ExtraRoute` extension point. This means AuthZEN routes get OPA's built-in Prometheus metrics, OpenTelemetry tracing, and server authorization automatically — no separate port or listener required. The plugin writes its decisions to OPA's decision log itself (see [Decision logs](docs/configuration.md#decision-logs)), since OPA's server only logs the routes it serves.
+The plugin registers AuthZEN endpoints directly on OPA's own HTTP server (`:8181`) using OPA's `ExtraRoute` extension point. This means AuthZEN routes get OPA's built-in Prometheus metrics, OpenTelemetry tracing, and server authorization automatically, with no separate port or listener. The plugin writes its decisions to OPA's decision log itself (see [Decision logs](docs/configuration.md#decision-logs)), since OPA's server only logs the routes it serves.
 
 ## AuthZEN 1.0 Compliance
 
@@ -70,41 +97,10 @@ The plugin registers AuthZEN endpoints directly on OPA's own HTTP server (`:8181
 | Section 10.1.3 | X-Request-ID echo | ✅ Supported |
 | Section 11.7 | Request payload protection (body size limit, batch size limit) | ✅ Supported |
 | [Obligations Core (Draft 1)](https://openid.github.io/authzen/authzen-obligations-core-1_0.html) | Discovery, opt-in and per-type negotiation, PDP outcome rule | ✅ Supported (opt-in via `supported_obligations`) |
-| [Access Request and Approval Profile (Draft 1)](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) | PDP discovery: `access_request_endpoint`, `jwks_uri`, capability URN | ✅ Supported (opt-in) — see [Configuration](docs/configuration.md#access-request-and-approval-profile) |
-| [Access Request and Approval Profile (Draft 1)](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) | Access Request / Task Status endpoints, approval workflow, token signing | ❌ Not implemented — the profile permits a separate service to host these |
+| [Access Request and Approval Profile (Draft 1)](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) | PDP discovery: `access_request_endpoint`, `jwks_uri`, capability URN | ✅ Supported (opt-in), see [Configuration](docs/configuration.md#access-request-and-approval-profile) |
+| [Access Request and Approval Profile (Draft 1)](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) | Access Request / Task Status endpoints, approval workflow, token signing | ❌ Not implemented: the profile permits a separate service to host these |
 
-The Authorization API itself is final at 1.0. The two profiles are not: both are titled **Draft 1** upstream, and the `1_0` in their filenames and URLs is the document name, not a released version. Support for them is opt-in and their normative text can still move — the denial-binding rules in the Access Request and Approval profile changed in September 2026, after this plugin shipped support for its discovery members.
-
-## Issue Management
-
-Use [GitHub Issues](https://github.com/dyokto/opa-authzen-plugin/issues) to request features or file bugs.
-
-## Quick Start
-
-The [quick start](docs/quickstart.md) installs the plugin, starts it with the policy in [example/](example/), and sends one denied and one allowed evaluation request. Docs site: <https://dyokto.github.io/opa-authzen-plugin/>.
-
-```bash
-make build
-./opa-authzen-plugin run --server --config-file example/config.yaml example/policy.rego
-```
-
-This starts OPA on `:8181` with the AuthZEN endpoints registered on the same server.
-
-```bash
-curl -s -X POST http://localhost:8181/access/v1/evaluation \
-  -H "Content-Type: application/json" \
-  -d '{
-    "subject": {"type": "user", "id": "alice", "properties": {"role": "admin"}},
-    "resource": {"type": "document", "id": "doc-123"},
-    "action": {"name": "delete"}
-  }'
-```
-
-The response should be:
-
-```json
-{"decision":true}
-```
+The Authorization API itself is final at 1.0. The two profiles are not: both are titled **Draft 1** upstream, and the `1_0` in their filenames and URLs is the document name, not a released version. Support for them is opt-in and their normative text can still move: the denial-binding rules in the Access Request and Approval profile changed in September 2026, after this plugin shipped support for its discovery members.
 
 ## Documentation
 
@@ -116,6 +112,10 @@ The response should be:
 - [example/](example/): example policies and configs, including ABAC, the AuthZEN interop Todo scenario and Envoy
 - [RELEASE.md](RELEASE.md#verifying-a-release): verifying release signatures
 - [CHANGELOG.md](CHANGELOG.md)
+
+## Issue Management
+
+Use [GitHub Issues](https://github.com/dyokto/opa-authzen-plugin/issues) to request features or file bugs.
 
 ## API Gateway Integration
 
