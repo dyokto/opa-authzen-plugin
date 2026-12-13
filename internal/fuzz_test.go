@@ -13,9 +13,8 @@ const seedAction = `{"name":"read"}`
 const seedResource = `{"type":"doc","id":"report"}`
 
 // FuzzBuildInput drives buildInput, the validator for an Access Evaluation
-// request (Section 5). The four fields are split on the first three newlines so
-// each one is fuzzed independently; a body with no newlines lands entirely in
-// subject, which is still a valid shape to reject.
+// request (Section 5). Each of the four fields is its own fuzz argument, so
+// each one is fuzzed independently.
 func FuzzBuildInput(f *testing.F) {
 	f.Add(seedSubject, seedAction, seedResource, `{"ip":"10.0.0.1"}`)
 	f.Add(seedSubject, seedAction, seedResource, "")
