@@ -13,6 +13,9 @@ If you are looking for `opa-authzen`, this is it: the repository and Go module a
   <img alt="opa-authzen-plugin running the example Rego policy: a POST to /access/v1/evaluation for bob deleting doc-1 returns decision false, the same request from alice with the admin role returns decision true, and an action search for bob on doc-1 lists only read" src="demo/demo-light.gif" width="800">
 </picture>
 
+> [!IMPORTANT]
+> opa-authzen-plugin is before 1.0: the plugin configuration, the input Rego policies receive and the Go API may change between minor releases.
+
 ## Quick Start
 
 The [quick start](docs/quickstart.md) installs the plugin, starts it with the policy in [example/](example/), and sends one denied and one allowed evaluation request. Docs site: <https://dyokto.github.io/opa-authzen-plugin/>.
