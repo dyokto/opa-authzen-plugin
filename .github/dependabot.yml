@@ -22,3 +22,8 @@ updates:
     labels:
       - dependencies
       - ci-cd
+    ignore:
+      # The demos are written for vhs v0.12.1; vhs-action v3 only installs
+      # vhs v2. Move both together when the tapes are redone.
+      - dependency-name: "charmbracelet/vhs-action"
+        update-types: ["version-update:semver-major"]
