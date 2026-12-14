@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking** for deployments that set `supported_obligations`: the plugin now follows the [AuthZEN Obligations Core](https://openid.github.io/authzen/authzen-obligations-core-1_0.html), which replaced the Obligations Profile upstream. A PEP has to list `obligations` in `context.supported_mandatory_extensions` to receive obligations. Without it, the `obligations` member is removed from the Decision context, and a decision that required obligations becomes a deny. An adopting PEP only receives obligations whose `type` it listed in `context.supported_obligations`; if the policy required another type, the decision becomes a deny. An adopting PEP that sends no `supported_obligations` is treated as having sent an empty array. In a batch, a result that ends the batch keeps its `obligations` next to the short-circuit reason. In Search, the rule runs per result: a result entity whose own `context.obligations` the PEP may not receive is left out of the results. An empty `obligations` array is removed from the response.
 - With `supported_obligations` set, `urn:openid:authzen:capability:obligations` is added to the advertised `capabilities`. A `signed_metadata` JWT's `capabilities` claim must include it.
 
+### Security
+
+- Release binaries are built with Go 1.26.12, fixing GO-2026-7037, GO-2026-7049, GO-2026-7051 and GO-2026-7052 in net/http and GO-2026-7039 in mime/multipart, which are reachable from the plugin on Go 1.26.11.
+- `golang.org/x/net` v0.62.0 → v0.64.0, fixing GO-2026-7051 and GO-2026-7052, which are reachable from the plugin.
+
 ## [v0.13.0] - 2026-12-03
 
 The first release from `dyokto/opa-authzen-plugin`. The Go module path changes, and so does the image name. Configuration and policies work as before.
