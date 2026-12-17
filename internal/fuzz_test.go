@@ -21,13 +21,15 @@ func FuzzBuildInput(f *testing.F) {
 	f.Add(seedSubject, seedAction, seedResource, "null")
 	f.Add(`{"type":"user"}`, seedAction, seedResource, "")
 	f.Add(seedSubject, `{}`, seedResource, "")
+	f.Add(`{"type":"user","id":"alice","properties":{"dept":"eng"}}`, seedAction, seedResource, "")
+	f.Add(`{"type":"user","id":"alice","properties":1}`, seedAction, seedResource, "")
 
 	f.Fuzz(func(t *testing.T, subject, action, resource, ctx string) {
 		input, errMsg := buildInput(
-			json.RawMessage(subject),
-			json.RawMessage(action),
-			json.RawMessage(resource),
-			json.RawMessage(ctx),
+			rawMember(subject),
+			rawMember(action),
+			rawMember(resource),
+			rawMember(ctx),
 		)
 		if errMsg != "" {
 			// A rejection is a legitimate outcome and the input map is nil.
@@ -36,7 +38,7 @@ func FuzzBuildInput(f *testing.F) {
 			}
 			return
 		}
-		assertInputShape(t, input, []string{"subject", "action", "resource"}, true)
+		assertInputShape(t, input, evaluationShape)
 	})
 }
 
@@ -52,6 +54,9 @@ func FuzzBuildSearchInput(f *testing.F) {
 	f.Add("action", seedSubject, `{"name":"read"}`, `{"type":"doc"}`, "")
 	f.Add("subject", seedSubject, seedAction, seedResource, "null")
 	f.Add("", seedSubject, seedAction, seedResource, "")
+	f.Add("subject", seedSubject, `{}`, seedResource, "")
+	f.Add("action", seedSubject, "", seedResource, "")
+	f.Add("resource", seedSubject, seedAction, `{"type":"doc","properties":{"owner":"alice"}}`, "")
 
 	f.Fuzz(func(t *testing.T, kindName, subject, action, resource, ctx string) {
 		kind, ok := parseSearchKind(kindName)
@@ -60,10 +65,10 @@ func FuzzBuildSearchInput(f *testing.F) {
 		}
 		input, errMsg := buildSearchInput(
 			kind,
-			json.RawMessage(subject),
-			json.RawMessage(action),
-			json.RawMessage(resource),
-			json.RawMessage(ctx),
+			rawMember(subject),
+			rawMember(action),
+			rawMember(resource),
+			rawMember(ctx),
 		)
 		if errMsg != "" {
 			if input != nil {
@@ -71,7 +76,7 @@ func FuzzBuildSearchInput(f *testing.F) {
 			}
 			return
 		}
-		assertInputShape(t, input, []string{"subject"}, false)
+		assertInputShape(t, input, searchShapes[kind])
 	})
 }
 
@@ -102,34 +107,80 @@ func FuzzDecodePageToken(f *testing.F) {
 	})
 }
 
-// assertInputShape checks the members buildInput promises: the named entities
-// are objects whose documented fields are strings, and context is an object or
-// absent.
-func assertInputShape(t *testing.T, input map[string]any, entities []string, requireAction bool) {
+// rawMember turns a fuzz argument into a request member. An empty string is
+// an absent member, which the handler passes as nil: json.RawMessage("") is not
+// nil, and buildInput rejects it as a context that is not an object.
+func rawMember(s string) json.RawMessage {
+	if s == "" {
+		return nil
+	}
+	return json.RawMessage(s)
+}
+
+// entityShape is what a validator promises about one entity on success: the
+// fields that must be strings, and the fields it must have dropped.
+type entityShape struct {
+	strings []string
+	dropped []string
+}
+
+// evaluationShape is what buildInput promises (Section 5).
+var evaluationShape = map[string]entityShape{
+	"subject":  {strings: []string{"type", "id"}},
+	"action":   {strings: []string{"name"}},
+	"resource": {strings: []string{"type", "id"}},
+}
+
+// searchShapes is what buildSearchInput promises per kind. The entity being
+// searched for carries only its type, its id is ignored (Sections 8.4.1 and
+// 8.5.1), and an Action Search has no action (Section 8.6.1).
+var searchShapes = map[searchKind]map[string]entityShape{
+	searchSubject: {
+		"subject":  {strings: []string{"type"}, dropped: []string{"id"}},
+		"action":   {strings: []string{"name"}},
+		"resource": {strings: []string{"type", "id"}},
+	},
+	searchResource: {
+		"subject":  {strings: []string{"type", "id"}},
+		"action":   {strings: []string{"name"}},
+		"resource": {strings: []string{"type"}, dropped: []string{"id"}},
+	},
+	searchAction: {
+		"subject":  {strings: []string{"type", "id"}},
+		"resource": {strings: []string{"type", "id"}},
+	},
+}
+
+// assertInputShape checks an accepted input against want: each entity in want
+// is an object with its required string fields and without its dropped ones,
+// properties is an object or absent, no other entity is present, and context
+// is an object or absent.
+func assertInputShape(t *testing.T, input map[string]any, want map[string]entityShape) {
 	t.Helper()
-	for _, name := range entities {
+	for key := range input {
+		if _, ok := want[key]; !ok && key != "context" {
+			t.Fatalf("unexpected member %q in the input", key)
+		}
+	}
+	for name, shape := range want {
 		entity, ok := input[name].(map[string]any)
 		if !ok {
 			t.Fatalf("%s is %T, want an object", name, input[name])
 		}
-		for _, field := range []string{"type", "id"} {
+		for _, field := range shape.strings {
+			if _, ok := entity[field].(string); !ok {
+				t.Fatalf("%s.%s is %T, want a string", name, field, entity[field])
+			}
+		}
+		for _, field := range shape.dropped {
 			if v, present := entity[field]; present {
-				if _, ok := v.(string); !ok {
-					t.Fatalf("%s.%s is %T, want a string", name, field, v)
-				}
+				t.Fatalf("%s.%s is %v, want it dropped", name, field, v)
 			}
 		}
-		if name == "action" {
-			if v, present := entity["name"]; present {
-				if _, ok := v.(string); !ok {
-					t.Fatalf("action.name is %T, want a string", v)
-				}
+		if props, present := entity["properties"]; present {
+			if _, ok := props.(map[string]any); !ok {
+				t.Fatalf("%s.properties is %T, want an object or absent", name, props)
 			}
-		}
-	}
-	if requireAction {
-		if _, ok := input["action"].(map[string]any); !ok {
-			t.Fatalf("action is %T, want an object", input["action"])
 		}
 	}
 	if ctx, present := input["context"]; present {
