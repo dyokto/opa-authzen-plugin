@@ -3715,7 +3715,7 @@ func TestAllHandlersRejectTrailingData(t *testing.T) {
 		t.Run(h.name, func(t *testing.T) {
 			// `null` decodes cleanly, so a 400 can only come from the trailing
 			// token check in decodeJSON — not from a missing field.
-			req := httptest.NewRequest(http.MethodPost, h.path, bytes.NewBufferString("null" + `xyz`))
+			req := httptest.NewRequest(http.MethodPost, h.path, bytes.NewBufferString("null"+`xyz`))
 			req.Header.Set("Content-Type", "application/json")
 			w := httptest.NewRecorder()
 
