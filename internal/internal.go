@@ -1311,6 +1311,27 @@ func (p *AuthZenPlugin) handleEvaluations(w http.ResponseWriter, r *http.Request
 		}
 	}
 
+	// Every evaluation must resolve to a complete subject, action and
+	// resource once the top-level defaults are applied (Section 7.1.1).
+	// One that does not makes the whole request malformed, so it is a 400
+	// (Section 10.1.1) rather than a per-item "decision": false.
+	inputs := make([]map[string]any, 0, len(req.Evaluations))
+	for i, item := range req.Evaluations {
+		subject := mergeField(req.Subject, item.Subject)
+		action := mergeField(req.Action, item.Action)
+		resource := mergeField(req.Resource, item.Resource)
+		if subject == nil || action == nil || resource == nil {
+			jsonError(w, fmt.Sprintf("evaluations[%d]: subject, action, and resource are required", i), http.StatusBadRequest)
+			return
+		}
+		input, errMsg := buildInput(subject, action, resource, mergeField(req.Context, item.Context))
+		if errMsg != "" {
+			jsonError(w, fmt.Sprintf("evaluations[%d]: %s", i, errMsg), http.StatusBadRequest)
+			return
+		}
+		inputs = append(inputs, input)
+	}
+
 	// Create a single transaction for the entire batch.
 	txn, err := p.manager.Store.NewTransaction(r.Context(), storage.TransactionParams{})
 	if err != nil {
@@ -1342,30 +1363,7 @@ func (p *AuthZenPlugin) handleEvaluations(w http.ResponseWriter, r *http.Request
 
 	results := make([]evaluationResponse, 0, len(req.Evaluations))
 
-	for _, item := range req.Evaluations {
-		merged := evaluationRequest{
-			Subject:  mergeField(req.Subject, item.Subject),
-			Resource: mergeField(req.Resource, item.Resource),
-			Action:   mergeField(req.Action, item.Action),
-			Context:  mergeField(req.Context, item.Context),
-		}
-
-		if merged.Subject == nil || merged.Action == nil || merged.Resource == nil {
-			results = append(results, evalErrorResponse(400, "subject, action, and resource are required"))
-			if semantic == semanticDenyOnFirstDeny {
-				break
-			}
-			continue
-		}
-
-		input, errMsg := buildInput(merged.Subject, merged.Action, merged.Resource, merged.Context)
-		if errMsg != "" {
-			results = append(results, evalErrorResponse(400, errMsg))
-			if semantic == semanticDenyOnFirstDeny {
-				break
-			}
-			continue
-		}
+	for _, input := range inputs {
 		applyObligationNegotiation(input, obligations)
 		ev := dl.begin()
 

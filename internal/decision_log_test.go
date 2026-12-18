@@ -253,12 +253,11 @@ func TestDecisionLogEvaluationsBatch(t *testing.T) {
 		"resource": {"type": "doc", "id": "1"},
 		"evaluations": [
 			{"subject": {"type": "user", "id": "alice"}},
-			{"subject": {"type": "user"}},
 			{"subject": {"type": "user", "id": "bob"}, "resource": {"type": "doc", "id": "2"}}
 		]
 	}`)
-	if got := len(decodeBatchResp(t, w).Evaluations); got != 3 {
-		t.Fatalf("expected 3 results, got %d", got)
+	if got := len(decodeBatchResp(t, w).Evaluations); got != 2 {
+		t.Fatalf("expected 2 results, got %d", got)
 	}
 
 	events := sink.logged()

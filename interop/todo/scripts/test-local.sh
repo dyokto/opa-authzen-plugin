@@ -646,6 +646,7 @@ test_status "mixed-case Content-Type accepted"   POST "/access/v1/evaluation"   
 test_status "spaced Content-Type accepted"       POST "/access/v1/evaluation"              "application/json ; charset=utf-8" "$VALID_EVAL" 200
 test_status "malformed JSON body rejected"       POST "/access/v1/evaluation"              "application/json" '{"subject":' 400
 test_status "missing required resource rejected" POST "/access/v1/evaluation"              "application/json" '{"subject":{"type":"user","id":"'"$RICK"'"},"action":{"name":"can_read_todos"}}' 400
+test_status "incomplete batch item rejected"     POST "/access/v1/evaluations"             "application/json" '{"subject":{"type":"user","id":"'"$RICK"'"},"action":{"name":"can_read_todos"},"resource":{"type":"todo","id":"1"},"evaluations":[{},{"resource":{"type":"todo"}}]}' 400
 
 # Batch over the 100-evaluation limit must be rejected with 413 (Section 11.7).
 over_body=$(RICK="$RICK" python3 <<'EOF'

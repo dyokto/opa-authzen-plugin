@@ -906,80 +906,70 @@ func TestEvaluationsOverrideContext(t *testing.T) {
 	}
 }
 
-func TestEvaluationsMissingRequiredFieldPerEval(t *testing.T) {
+// An evaluation that does not resolve to a complete subject, action and
+// resource makes the whole batch a 400 (Section 7.1.1, Section 10.1.1), under
+// every semantic and even when the other items are complete.
+func TestEvaluationsIncompleteItemRejected(t *testing.T) {
 	p := testPlugin(t, `
 		package authzen
 		default allow = false
 		allow if input.subject.id == "alice"
 	`)
 
-	// No top-level subject, second eval has no subject -> per-eval error
-	w := postEvaluations(p, `{
-		"action": {"name": "read"},
-		"resource": {"type": "doc", "id": "1"},
-		"evaluations": [
-			{"subject": {"type": "user", "id": "alice"}},
-			{}
-		]
-	}`)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"no default for a missing entity", `{
+			"action": {"name": "read"},
+			"resource": {"type": "doc", "id": "1"},
+			"evaluations": [{"subject": {"type": "user", "id": "alice"}}, {}]
+		}`},
+		{"override replaces a complete default", `{
+			"subject": {"type": "user", "id": "alice"},
+			"action": {"name": "read"},
+			"resource": {"type": "doc", "id": "1"},
+			"options": {"evaluations_semantic": "execute_all"},
+			"evaluations": [{}, {"resource": {"type": "doc"}}]
+		}`},
+		{"invalid entity", `{
+			"action": {"name": "read"},
+			"resource": {"type": "doc", "id": "1"},
+			"evaluations": [{"subject": {"type": "user", "id": "alice"}}, {"subject": {"id": "bob"}}]
+		}`},
+		{"null default and null override", `{
+			"subject": null,
+			"action": {"name": "read"},
+			"resource": {"type": "doc", "id": "1"},
+			"evaluations": [{"subject": {"type": "user", "id": "alice"}}, {"subject": null}]
+		}`},
+		{"deny_on_first_deny", `{
+			"action": {"name": "read"},
+			"resource": {"type": "doc", "id": "1"},
+			"options": {"evaluations_semantic": "deny_on_first_deny"},
+			"evaluations": [{"subject": {"type": "user", "id": "alice"}}, {}, {"subject": {"type": "user", "id": "alice"}}]
+		}`},
+		{"permit_on_first_permit", `{
+			"action": {"name": "read"},
+			"resource": {"type": "doc", "id": "1"},
+			"options": {"evaluations_semantic": "permit_on_first_permit"},
+			"evaluations": [{"subject": {"type": "user", "id": "alice"}}, {}]
+		}`},
 	}
-	resp := decodeBatchResp(t, w)
-	if len(resp.Evaluations) != 2 {
-		t.Fatalf("expected 2, got %d", len(resp.Evaluations))
-	}
-	if !resp.Evaluations[0].Decision {
-		t.Fatal("evaluation[0]: expected true")
-	}
-	if resp.Evaluations[1].Decision {
-		t.Fatal("evaluation[1]: expected false (missing subject)")
-	}
-	if resp.Evaluations[1].Context == nil {
-		t.Fatal("evaluation[1]: expected context with error")
-	}
-	var ctx map[string]any
-	if err := json.Unmarshal(resp.Evaluations[1].Context, &ctx); err != nil {
-		t.Fatalf("failed to unmarshal context: %v", err)
-	}
-	if ctx["error"] == nil {
-		t.Fatal("evaluation[1]: expected context.error")
-	}
-}
-
-func TestEvaluationsInvalidInformationModelPerEval(t *testing.T) {
-	p := testPlugin(t, `
-		package authzen
-		default allow = false
-		allow if input.subject.id == "alice"
-	`)
-
-	w := postEvaluations(p, `{
-		"action": {"name": "read"},
-		"resource": {"type": "doc", "id": "1"},
-		"evaluations": [
-			{"subject": {"type": "user", "id": "alice"}},
-			{"subject": {"id": "bob"}}
-		]
-	}`)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", w.Code)
-	}
-
-	resp := decodeBatchResp(t, w)
-	if len(resp.Evaluations) != 2 {
-		t.Fatalf("expected 2, got %d", len(resp.Evaluations))
-	}
-	if !resp.Evaluations[0].Decision {
-		t.Fatal("evaluation[0]: expected true")
-	}
-	if resp.Evaluations[1].Decision {
-		t.Fatal("evaluation[1]: expected false (invalid subject)")
-	}
-	if resp.Evaluations[1].Context == nil {
-		t.Fatal("evaluation[1]: expected context with error")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := postEvaluations(p, tt.body)
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+			}
+			var resp map[string]string
+			if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+				t.Fatalf("failed to decode error response: %v", err)
+			}
+			if !strings.HasPrefix(resp["error"], "evaluations[1]: ") {
+				t.Fatalf("expected error naming evaluations[1], got %q", resp["error"])
+			}
+		})
 	}
 }
 
@@ -1427,37 +1417,6 @@ func TestEvaluationsResponseOmitsTopLevelDecision(t *testing.T) {
 	}
 }
 
-func TestEvaluationsShortCircuitOnError(t *testing.T) {
-	p := testPlugin(t, `
-		package authzen
-		default allow = false
-		allow if input.subject.id == "alice"
-	`)
-
-	// deny_on_first_deny: second eval has missing subject (error = decision false) -> short-circuit
-	w := postEvaluations(p, `{
-		"action": {"name": "read"},
-		"resource": {"type": "doc", "id": "1"},
-		"options": {"evaluations_semantic": "deny_on_first_deny"},
-		"evaluations": [
-			{"subject": {"type": "user", "id": "alice"}},
-			{},
-			{"subject": {"type": "user", "id": "alice"}}
-		]
-	}`)
-
-	resp := decodeBatchResp(t, w)
-	if len(resp.Evaluations) != 2 {
-		t.Fatalf("expected 2 results (short-circuit on error), got %d", len(resp.Evaluations))
-	}
-	if !resp.Evaluations[0].Decision {
-		t.Fatal("evaluation[0]: expected true")
-	}
-	if resp.Evaluations[1].Decision {
-		t.Fatal("evaluation[1]: expected false (error)")
-	}
-}
-
 func TestWellKnownIncludesEvaluationsEndpoint(t *testing.T) {
 	p := testPlugin(t, `package authzen`)
 
@@ -1880,39 +1839,6 @@ func TestBatchEvaluationsNullFieldsFallBackToDefaults(t *testing.T) {
 	}
 	if !resp.Evaluations[0].Decision {
 		t.Fatal("expected decision=true (null fields should fall back to top-level defaults)")
-	}
-}
-
-// TestBatchEvaluationsNullDefaultAndNullOverrideReturnsError verifies that when
-// both the top-level default and the per-evaluation override are JSON null,
-// the required-field validation catches it as a per-evaluation error.
-func TestBatchEvaluationsNullDefaultAndNullOverrideReturnsError(t *testing.T) {
-	p := testPlugin(t, `
-		package authzen
-		default allow = false
-	`)
-
-	w := postEvaluations(p, `{
-		"subject": null,
-		"action": {"name": "read"},
-		"resource": {"type": "doc", "id": "1"},
-		"evaluations": [
-			{"subject": null}
-		]
-	}`)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	resp := decodeBatchResp(t, w)
-	if len(resp.Evaluations) != 1 {
-		t.Fatalf("expected 1 evaluation, got %d", len(resp.Evaluations))
-	}
-	if resp.Evaluations[0].Decision {
-		t.Fatal("expected decision=false for null subject (both default and override)")
-	}
-	if resp.Evaluations[0].Context == nil {
-		t.Fatal("expected context with error for missing required field")
 	}
 }
 
