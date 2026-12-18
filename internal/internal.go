@@ -980,7 +980,8 @@ func mergeField(deflt, override json.RawMessage) json.RawMessage {
 	return nil
 }
 
-// evalErrorResponse builds a per-evaluation error response (Section 7.2.1).
+// evalErrorResponse builds a per-evaluation error response (Section 7.2.1)
+// for an item of a well-formed request whose evaluation failed.
 func evalErrorResponse(status int, message string) evaluationResponse {
 	errCtx, _ := json.Marshal(map[string]any{
 		"error": map[string]any{
@@ -1311,10 +1312,12 @@ func (p *AuthZenPlugin) handleEvaluations(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	// Every evaluation must resolve to a complete subject, action and
-	// resource once the top-level defaults are applied (Section 7.1.1).
-	// One that does not makes the whole request malformed, so it is a 400
-	// (Section 10.1.1) rather than a per-item "decision": false.
+	// Section 7.1.1: "any of these keys omitted from an evaluation object
+	// MUST be provided as a top-level key". Section 10.1.1: "If a required
+	// attribute in the information model is omitted, the server MUST return
+	// a 'Bad Request' error". So an item that is incomplete or invalid after
+	// the defaults are applied fails the whole request, as certification
+	// scenario c-3-4-1 requires, rather than getting "decision": false.
 	inputs := make([]map[string]any, 0, len(req.Evaluations))
 	for i, item := range req.Evaluations {
 		subject := mergeField(req.Subject, item.Subject)
