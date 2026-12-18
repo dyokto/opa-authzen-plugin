@@ -3692,38 +3692,48 @@ func TestEvaluationRejectsTrailingData(t *testing.T) {
 }
 
 // Every request handler must reject trailing data, not just the primary
-// evaluation endpoint (Section 8 and 7 of the AuthZEN API).
+// evaluation endpoint. Each body is valid on its own, so the 400s can only
+// come from the check after the decoded value.
 func TestAllHandlersRejectTrailingData(t *testing.T) {
-	// Search endpoints are checked after their configuration, so enable them.
-	p := testSearchPlugin(t, `
-		package authzen
-		default allow = false
+	p := testSearchPlugin(t, searchModule+`
+	default allow := false
 	`)
 
+	eval := `{"subject":{"type":"user","id":"alice"},"action":{"name":"can_read"},"resource":{"type":"account","id":"100"}}`
 	handlers := []struct {
 		name    string
 		path    string
+		body    string
 		handler http.HandlerFunc
 	}{
-		{"evaluation", "/access/v1/evaluation", p.handleEvaluation},
-		{"evaluations", "/access/v1/evaluations", p.handleEvaluations},
-		{"subject search", "/access/v1/search/subject", p.handleSubjectSearch},
-		{"resource search", "/access/v1/search/resource", p.handleResourceSearch},
-		{"action search", "/access/v1/search/action", p.handleActionSearch},
+		{"evaluation", "/access/v1/evaluation", eval, p.handleEvaluation},
+		{"evaluations", "/access/v1/evaluations", eval, p.handleEvaluations},
+		{"subject search", "/access/v1/search/subject", `{"subject":{"type":"user"},"action":{"name":"can_read"},"resource":{"type":"account","id":"100"}}`, p.handleSubjectSearch},
+		{"resource search", "/access/v1/search/resource", `{"subject":{"type":"user","id":"alice"},"action":{"name":"can_read"},"resource":{"type":"account"}}`, p.handleResourceSearch},
+		{"action search", "/access/v1/search/action", `{"subject":{"type":"user","id":"alice"},"resource":{"type":"account","id":"100"}}`, p.handleActionSearch},
 	}
 	for _, h := range handlers {
-		t.Run(h.name, func(t *testing.T) {
-			// `null` decodes cleanly, so a 400 can only come from the trailing
-			// token check in decodeJSON — not from a missing field.
-			req := httptest.NewRequest(http.MethodPost, h.path, bytes.NewBufferString("null"+`xyz`))
-			req.Header.Set("Content-Type", "application/json")
-			w := httptest.NewRecorder()
+		for _, tc := range []struct {
+			name string
+			body string
+			want int
+		}{
+			{"valid body", h.body, http.StatusOK},
+			{"trailing newline", h.body + "\n", http.StatusOK},
+			{"trailing text", h.body + "xyz", http.StatusBadRequest},
+			{"second object", h.body + h.body, http.StatusBadRequest},
+		} {
+			t.Run(h.name+"/"+tc.name, func(t *testing.T) {
+				req := httptest.NewRequest(http.MethodPost, h.path, bytes.NewBufferString(tc.body))
+				req.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
 
-			h.handler(w, req)
+				h.handler(w, req)
 
-			if w.Code != http.StatusBadRequest {
-				t.Fatalf("expected 400 for trailing data on %s, got %d: %s", h.name, w.Code, w.Body.String())
-			}
-		})
+				if w.Code != tc.want {
+					t.Fatalf("got %d, want %d: %s", w.Code, tc.want, w.Body.String())
+				}
+			})
+		}
 	}
 }
