@@ -16,4 +16,4 @@ configMapGenerator:
 
 images:
   - name: ghcr.io/dyokto/opa-authzen-plugin
-    newTag: "0.13.0"
+    newTag: "0.14.0"
