@@ -980,7 +980,8 @@ func mergeField(deflt, override json.RawMessage) json.RawMessage {
 	return nil
 }
 
-// evalErrorResponse builds a per-evaluation error response (Section 7.2.1).
+// evalErrorResponse builds a per-evaluation error response (Section 7.2.1)
+// for an item of a well-formed request whose evaluation failed.
 func evalErrorResponse(status int, message string) evaluationResponse {
 	errCtx, _ := json.Marshal(map[string]any{
 		"error": map[string]any{
@@ -1311,6 +1312,29 @@ func (p *AuthZenPlugin) handleEvaluations(w http.ResponseWriter, r *http.Request
 		}
 	}
 
+	// Section 7.1.1: "any of these keys omitted from an evaluation object
+	// MUST be provided as a top-level key". Section 10.1.1: "If a required
+	// attribute in the information model is omitted, the server MUST return
+	// a 'Bad Request' error". So an item that is incomplete or invalid after
+	// the defaults are applied fails the whole request, as certification
+	// scenario c-3-4-1 requires, rather than getting "decision": false.
+	inputs := make([]map[string]any, 0, len(req.Evaluations))
+	for i, item := range req.Evaluations {
+		subject := mergeField(req.Subject, item.Subject)
+		action := mergeField(req.Action, item.Action)
+		resource := mergeField(req.Resource, item.Resource)
+		if subject == nil || action == nil || resource == nil {
+			jsonError(w, fmt.Sprintf("evaluations[%d]: subject, action, and resource are required", i), http.StatusBadRequest)
+			return
+		}
+		input, errMsg := buildInput(subject, action, resource, mergeField(req.Context, item.Context))
+		if errMsg != "" {
+			jsonError(w, fmt.Sprintf("evaluations[%d]: %s", i, errMsg), http.StatusBadRequest)
+			return
+		}
+		inputs = append(inputs, input)
+	}
+
 	// Create a single transaction for the entire batch.
 	txn, err := p.manager.Store.NewTransaction(r.Context(), storage.TransactionParams{})
 	if err != nil {
@@ -1342,30 +1366,7 @@ func (p *AuthZenPlugin) handleEvaluations(w http.ResponseWriter, r *http.Request
 
 	results := make([]evaluationResponse, 0, len(req.Evaluations))
 
-	for _, item := range req.Evaluations {
-		merged := evaluationRequest{
-			Subject:  mergeField(req.Subject, item.Subject),
-			Resource: mergeField(req.Resource, item.Resource),
-			Action:   mergeField(req.Action, item.Action),
-			Context:  mergeField(req.Context, item.Context),
-		}
-
-		if merged.Subject == nil || merged.Action == nil || merged.Resource == nil {
-			results = append(results, evalErrorResponse(400, "subject, action, and resource are required"))
-			if semantic == semanticDenyOnFirstDeny {
-				break
-			}
-			continue
-		}
-
-		input, errMsg := buildInput(merged.Subject, merged.Action, merged.Resource, merged.Context)
-		if errMsg != "" {
-			results = append(results, evalErrorResponse(400, errMsg))
-			if semantic == semanticDenyOnFirstDeny {
-				break
-			}
-			continue
-		}
+	for _, input := range inputs {
 		applyObligationNegotiation(input, obligations)
 		ev := dl.begin()
 

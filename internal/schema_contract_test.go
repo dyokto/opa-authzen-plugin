@@ -173,13 +173,6 @@ func TestSpecSchemaBatchResponses(t *testing.T) {
 				{"resource": {"type": "doc", "id": "2"}, "subject": {"type": "user", "id": "bob"}}
 			]
 		}`,
-		"item error": `{
-			"subject": {"type": "user", "id": "alice"},
-			"evaluations": [
-				{"resource": {"type": "doc", "id": "1"}, "action": {"name": "read"}},
-				{"resource": {"type": "doc", "id": "2"}}
-			]
-		}`,
 		"deny_on_first_deny": `{
 			"resource": {"type": "doc", "id": "1"},
 			"action": {"name": "read"},
