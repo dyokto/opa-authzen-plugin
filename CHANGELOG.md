@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Release binaries are built with Go 1.26.12, fixing GO-2026-7037, GO-2026-7049, GO-2026-7051 and GO-2026-7052 in net/http and GO-2026-7039 in mime/multipart, which are reachable from the plugin on Go 1.26.11.
 - `golang.org/x/net` v0.62.0 → v0.64.0, fixing GO-2026-7051 and GO-2026-7052, which are reachable from the plugin.
-- OPA v1.23.0 → v1.23.3, which fixes seven advisories in Rego evaluation and the Policy API, among them a `glob.match` deny rule the rule index could skip ([GHSA-5g9p-48c5-fv9h](https://github.com/open-policy-agent/opa/security/advisories/GHSA-5g9p-48c5-fv9h)) and a shared empty set a policy could mutate ([GHSA-3286-9922-cjp3](https://github.com/open-policy-agent/opa/security/advisories/GHSA-3286-9922-cjp3)). See the [v1.23.2](https://github.com/open-policy-agent/opa/releases/tag/v1.23.2) and [v1.23.3](https://github.com/open-policy-agent/opa/releases/tag/v1.23.3) release notes.
+- OPA v1.23.0 → v1.23.3, which fixes eight advisories in Rego evaluation and the Policy API, among them a `glob.match` deny rule the rule index could skip ([GHSA-5g9p-48c5-fv9h](https://github.com/open-policy-agent/opa/security/advisories/GHSA-5g9p-48c5-fv9h)) and a shared empty set a policy could mutate ([GHSA-3286-9922-cjp3](https://github.com/open-policy-agent/opa/security/advisories/GHSA-3286-9922-cjp3)). See the [v1.23.2](https://github.com/open-policy-agent/opa/releases/tag/v1.23.2) and [v1.23.3](https://github.com/open-policy-agent/opa/releases/tag/v1.23.3) release notes.
 
 ## [v0.13.0] - 2026-12-03
 
