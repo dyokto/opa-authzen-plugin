@@ -3647,3 +3647,83 @@ func TestWellKnownAdvertisesSignedMetadata(t *testing.T) {
 		t.Errorf("access_evaluation_endpoint = %q, want %q", got, want)
 	}
 }
+
+// A body that is not a single JSON text must be rejected. json.Decoder.Decode
+// stops at the first value, so without an EOF check {"..."}xyz and two objects
+// in a row were evaluated as if only the first one were there (AuthZEN 1.0
+// Section 10.1 requires one application/json body).
+func TestEvaluationRejectsTrailingData(t *testing.T) {
+	p := testPlugin(t, `
+		package authzen
+		default allow = false
+		allow if input.subject.id == "alice@example.com"
+	`)
+
+	valid := `{"subject":{"type":"user","id":"alice@example.com"},"resource":{"type":"account","id":"1"},"action":{"name":"can_read"}}`
+
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{name: "valid body", body: valid},
+		{name: "trailing text", body: valid + `xyz`},
+		{name: "second object", body: valid + valid},
+		{name: "trailing whitespace is fine", body: valid + " \n\t"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/access/v1/evaluation", bytes.NewBufferString(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+
+			p.handleEvaluation(w, req)
+
+			wantTrailing := tc.name == "trailing text" || tc.name == "second object"
+			if wantTrailing {
+				if w.Code != http.StatusBadRequest {
+					t.Fatalf("expected 400 for %q, got %d: %s", tc.name, w.Code, w.Body.String())
+				}
+				return
+			}
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected 200 for %q, got %d: %s", tc.name, w.Code, w.Body.String())
+			}
+		})
+	}
+}
+
+// Every request handler must reject trailing data, not just the primary
+// evaluation endpoint (Section 8 and 7 of the AuthZEN API).
+func TestAllHandlersRejectTrailingData(t *testing.T) {
+	// Search endpoints are checked after their configuration, so enable them.
+	p := testSearchPlugin(t, `
+		package authzen
+		default allow = false
+	`)
+
+	handlers := []struct {
+		name    string
+		path    string
+		handler http.HandlerFunc
+	}{
+		{"evaluation", "/access/v1/evaluation", p.handleEvaluation},
+		{"evaluations", "/access/v1/evaluations", p.handleEvaluations},
+		{"subject search", "/access/v1/search/subject", p.handleSubjectSearch},
+		{"resource search", "/access/v1/search/resource", p.handleResourceSearch},
+		{"action search", "/access/v1/search/action", p.handleActionSearch},
+	}
+	for _, h := range handlers {
+		t.Run(h.name, func(t *testing.T) {
+			// `null` decodes cleanly, so a 400 can only come from the trailing
+			// token check in decodeJSON — not from a missing field.
+			req := httptest.NewRequest(http.MethodPost, h.path, bytes.NewBufferString("null" + `xyz`))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+
+			h.handler(w, req)
+
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("expected 400 for trailing data on %s, got %d: %s", h.name, w.Code, w.Body.String())
+			}
+		})
+	}
+}
