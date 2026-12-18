@@ -45,7 +45,7 @@ The response should be:
 {"evaluations":[{"decision":true},{"decision":true},{"decision":true}]}
 ```
 
-Top-level `subject`, `action`, `resource`, and `context` serve as defaults for each item in the `evaluations` array. Individual items can override any of these fields. An override replaces the default whole, and an item that still lacks a complete `subject`, `action` or `resource` makes the whole request a `400`. See [Section 7](https://openid.net/specs/authorization-api-1_0.html#section-7) of the AuthZEN spec for details on evaluation semantics (`execute_all`, `deny_on_first_deny`, `permit_on_first_permit`).
+Top-level `subject`, `action`, `resource`, and `context` serve as defaults for each item in the `evaluations` array. Individual items can override any of these fields. An override replaces the default whole, and an item that is still malformed, such as one with no `resource` or a `resource` without an `id`, makes the whole request a `400`. See [Section 7](https://openid.net/specs/authorization-api-1_0.html#section-7) of the AuthZEN spec for details on evaluation semantics (`execute_all`, `deny_on_first_deny`, `permit_on_first_permit`).
 
 Use evaluation semantics to short-circuit batch processing:
 
