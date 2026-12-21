@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.14.0] - 2026-12-19
+
+Follows the AuthZEN Obligations Core, which replaced the Obligations Profile, and the certification scenario's rule for incomplete batch items. Both are breaking for some PEPs; see Changed. Built on OPA v1.23.3, which fixes eight OPA advisories.
+
+### Added
+
+- A Homebrew formula: `brew install kanywst/tap/opa-authzen-plugin`.
+
 ### Changed
 
 - **Breaking** for deployments that set `supported_obligations`: the plugin now follows the [AuthZEN Obligations Core](https://openid.github.io/authzen/authzen-obligations-core-1_0.html), which replaced the Obligations Profile upstream. A PEP has to list `obligations` in `context.supported_mandatory_extensions` to receive obligations. Without it, the `obligations` member is removed from the Decision context, and a decision that required obligations becomes a deny. An adopting PEP only receives obligations whose `type` it listed in `context.supported_obligations`; if the policy required another type, the decision becomes a deny. An adopting PEP that sends no `supported_obligations` is treated as having sent an empty array. In a batch, a result that ends the batch keeps its `obligations` next to the short-circuit reason. In Search, the rule runs per result: a result entity whose own `context.obligations` the PEP may not receive is left out of the results. An empty `obligations` array is removed from the response.
@@ -22,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Release binaries are built with Go 1.26.12, fixing GO-2026-7037, GO-2026-7049, GO-2026-7051 and GO-2026-7052 in net/http and GO-2026-7039 in mime/multipart, which are reachable from the plugin on Go 1.26.11.
 - `golang.org/x/net` v0.62.0 → v0.64.0, fixing GO-2026-7051 and GO-2026-7052, which are reachable from the plugin.
 - OPA v1.23.0 → v1.23.3, which fixes eight advisories in Rego evaluation and the Policy API, among them a `glob.match` deny rule the rule index could skip ([GHSA-5g9p-48c5-fv9h](https://github.com/open-policy-agent/opa/security/advisories/GHSA-5g9p-48c5-fv9h)) and a shared empty set a policy could mutate ([GHSA-3286-9922-cjp3](https://github.com/open-policy-agent/opa/security/advisories/GHSA-3286-9922-cjp3)). See the [v1.23.2](https://github.com/open-policy-agent/opa/releases/tag/v1.23.2) and [v1.23.3](https://github.com/open-policy-agent/opa/releases/tag/v1.23.3) release notes.
+
+### Compatibility
+
+- Built against OPA v1.23.3, up from v1.23.0 in v0.13.0. OPA v1.23.3 makes the Policy API reject modules in package `system` or below: `PUT`, `DELETE` and `GET` on `/v1/policies/<id>` return 400 for them. A deployment that manages `system.*` policies through the Policy API has to set `server.apis.policy.protected_packages`. See the [OPA v1.23.3 release notes](https://github.com/open-policy-agent/opa/releases/tag/v1.23.3).
+
+---
 
 ## [v0.13.0] - 2026-12-03
 
