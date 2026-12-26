@@ -428,11 +428,27 @@ func (p *AuthZenPlugin) Start(_ context.Context) error {
 		p.manager.ExtraRoute("POST /access/v1/search/resource", "authzen/search-resource", p.handleResourceSearch)
 		p.manager.ExtraRoute("POST /access/v1/search/action", "authzen/search-action", p.handleActionSearch)
 		p.manager.ExtraRoute("GET /.well-known/authzen-configuration", "authzen/well-known", p.handleWellKnown)
+		p.manager.ExtraMiddleware(echoRequestID)
 	}
 
 	p.manager.UpdatePluginStatus(PluginName, &plugins.Status{State: plugins.StateOK})
 
 	return nil
+}
+
+// echoRequestID echoes X-Request-ID on the AuthZEN endpoints (Section 10.1.3)
+// when the request never reaches a handler. OPA wraps its authorizer in the
+// extra middlewares, so this covers the 401 of --authorization=basic. Other
+// OPA endpoints are left alone.
+func echoRequestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/access/v1/") || r.URL.Path == "/.well-known/authzen-configuration" {
+			if reqID := r.Header.Get("X-Request-ID"); reqID != "" {
+				w.Header().Set("X-Request-ID", reqID)
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Stop marks the plugin as not ready and rejects new requests. Routes

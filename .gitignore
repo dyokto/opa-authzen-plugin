@@ -6,3 +6,6 @@
 .authzen-spec/
 /bin/
 demo/.render-*.tape
+
+# Throwaway certificates of interop/certification
+interop/certification/.work/

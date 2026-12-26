@@ -1,0 +1,8 @@
+# The suite only accepts https PDP endpoints, so it has to trust the
+# throwaway CA run.sh generates.
+ARG SUITE_VERSION
+FROM registry.gitlab.com/openid/conformance-suite:${SUITE_VERSION}
+USER root
+COPY ca.crt /tmp/ca.crt
+RUN keytool -importcert -noprompt -trustcacerts -alias authzen-test-ca \
+      -file /tmp/ca.crt -cacerts -storepass changeit
