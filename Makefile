@@ -43,6 +43,8 @@ GO_LICENSES_VERSION ?= v1.6.0
 GORELEASER_VERSION ?= v2.18.0
 # grype runs from its image, so this is an image tag.
 GRYPE_VERSION ?= v0.121.1
+# Release tag of the OpenID Foundation conformance suite's images.
+CONFORMANCE_SUITE_VERSION ?= release-v5.3.6
 
 .PHONY: print-golangci-lint-version
 print-golangci-lint-version:
@@ -117,6 +119,12 @@ test-interop: docker-build
 	@echo "==> Running interop Todo E2E tests"
 	@$(MAKE) -C interop/todo integration-test PDP_IMAGE=$(IMAGE) PDP_VERSION=$(DOCKER_VERSION)
 
+# Runs the OpenID Foundation conformance suite's AuthZEN certification plans.
+# Needs Docker, openssl and python3; pulls several hundred MB of images.
+.PHONY: test-certification
+test-certification: docker-build
+	PDP_IMAGE=$(IMAGE):$(DOCKER_VERSION) SUITE_VERSION=$(CONFORMANCE_SUITE_VERSION) interop/certification/run.sh
+
 # Checks the interop policy with the OPA this plugin links, so an OPA bump
 # that breaks it fails here.
 .PHONY: test-interop-rego
@@ -124,6 +132,8 @@ test-interop-rego: build
 	./$(BIN) check interop/todo/policy/ interop/todo/data/
 	./$(BIN) fmt --fail --diff interop/todo/policy/
 	./$(BIN) test interop/todo/policy/ interop/todo/data/ -v
+	./$(BIN) check interop/certification/policy/
+	./$(BIN) fmt --fail --diff interop/certification/policy/
 
 # Re-renders demo/demo-dark.gif and demo/demo-light.gif for the README.
 # Needs vhs v2.0.0; see demo/render.sh.

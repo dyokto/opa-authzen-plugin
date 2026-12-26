@@ -103,6 +103,21 @@ The plugin registers AuthZEN endpoints directly on OPA's own HTTP server (`:8181
 | [Access Request and Approval Profile (Draft 1)](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) | PDP discovery: `access_request_endpoint`, `jwks_uri`, capability URN | ✅ Supported (opt-in), see [Configuration](docs/configuration.md#access-request-and-approval-profile) |
 | [Access Request and Approval Profile (Draft 1)](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) | Access Request / Task Status endpoints, approval workflow, token signing | ❌ Not implemented: the profile permits a separate service to host these |
 
+### Conformance
+
+The plugin passes the OpenID Foundation conformance suite's AuthZEN plans at every level of the [certification scenario](https://openid.github.io/authzen/authorization-api-1_0-certification-scenario.html), with the scenario's fixture policy:
+
+| Level | Core | Properties |
+| --- | --- | --- |
+| Basic (Access Evaluation) | ✅ | ✅ |
+| Batch (Access Evaluations) | ✅ | ✅ |
+| Search (Subject, Resource, Action) | ✅ | ✅ |
+| Discovery (PDP Metadata) | ✅ | n/a |
+
+These are our own runs of suite release v5.3.6, not an OpenID certification. `make test-certification` reproduces them; see [interop/certification](interop/certification/README.md) for the two expected warnings. The working group's earlier interop harnesses also pass: Todo 43/43 and Search 198/198 (`make test-harness`, run in CI).
+
+### Profiles
+
 The Authorization API itself is final at 1.0. The two profiles are not: both are titled **Draft 1** upstream, and the `1_0` in their filenames and URLs is the document name, not a released version. Support for them is opt-in and their normative text can still move: the denial-binding rules in the Access Request and Approval profile changed in September 2026, after this plugin shipped support for its discovery members.
 
 ## Documentation

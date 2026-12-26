@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `make test-certification` runs the OpenID Foundation conformance suite's AuthZEN plans against the plugin's image. The README lists the levels it passes.
+
 ### Fixed
 
 - The 401 that OPA's `--authorization=basic` returns on the AuthZEN endpoints now echoes `X-Request-ID` (Section 10.1.3).

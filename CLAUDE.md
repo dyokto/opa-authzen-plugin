@@ -25,6 +25,7 @@ make image-scan     # Build the image and fail on fixable High/Critical vulnerab
 make test-interop   # E2E tests of interop/todo against the locally built image
 make test-interop-rego  # Check, fmt, and unit-test interop/todo's policy with the plugin's OPA
 make test-contract  # Check against the published AuthZEN JSON Schemas (fetched at a pinned commit)
+make test-certification  # Run the OpenID Foundation conformance suite's AuthZEN plans against the image
 make test-harness   # Run the AuthZEN working group's interop Todo and Search harnesses (needs node + yarn)
 ```
 

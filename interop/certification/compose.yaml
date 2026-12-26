@@ -1,0 +1,59 @@
+name: authzen-certification
+
+services:
+  mongodb:
+    image: mongo:6.0.13
+    tmpfs: [/data/db]
+
+  suite:
+    build:
+      context: .work
+      dockerfile: ../Dockerfile.suite
+      args:
+        SUITE_VERSION: ${SUITE_VERSION:?}
+    environment:
+      BASE_URL: https://localhost.emobix.co.uk:8443
+      BASE_MTLS_URL: https://localhost.emobix.co.uk:8444
+      MONGODB_HOST: mongodb
+      SPRING_PROFILES_ACTIVE: dev
+      OIDC_GOOGLE_CLIENTID: unused
+      OIDC_GOOGLE_SECRET: unused
+      OIDC_GITLAB_CLIENTID: unused
+      OIDC_GITLAB_SECRET: unused
+    networks:
+      default:
+        aliases: [server] # the name the suite's nginx proxies to
+    depends_on: [mongodb]
+
+  nginx:
+    image: registry.gitlab.com/openid/conformance-suite/nginx:${SUITE_VERSION:?}
+    ports: ["127.0.0.1:${SUITE_PORT:-8443}:8443"]
+    networks:
+      default:
+        aliases: [localhost.emobix.co.uk]
+    depends_on: [suite]
+
+  pdp: &pdp
+    image: ${PDP_IMAGE:?}
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - --tls-cert-file=/fixture/.work/pdp.crt
+      - --tls-private-key-file=/fixture/.work/pdp.key
+      - --config-file=/fixture/config.yaml
+      - /fixture/policy
+    volumes: [".:/fixture:ro"]
+
+  pdp-apikey:
+    <<: *pdp
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - --authentication=token
+      - --authorization=basic
+      - --tls-cert-file=/fixture/.work/pdp.crt
+      - --tls-private-key-file=/fixture/.work/pdp.key
+      - --config-file=/fixture/config.yaml
+      - /fixture/policy
