@@ -22,3 +22,11 @@ updates:
     labels:
       - dependencies
       - ci-cd
+
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]
