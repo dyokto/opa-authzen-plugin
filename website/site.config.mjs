@@ -4,6 +4,7 @@ export default {
   owner: 'dyokto',
   name: 'opa-authzen-plugin',
   license: 'Apache-2.0',
+  css: './src/styles/site.css',
   description:
     "OPA extended with the OpenID AuthZEN Authorization API 1.0: evaluation, batch, search and PDP metadata endpoints on OPA's own server.",
   tagline: ['OPA, serving', 'the AuthZEN API.'],

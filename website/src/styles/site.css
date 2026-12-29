@@ -1,0 +1,33 @@
+/* opa-authzen-plugin only. The accent is the copper of the mark's beard,
+   #D35A04, lightened on dark pages and darkened on light ones until links pass
+   4.5:1. Dark pages use the mark's navy. Red and green stay for deny and allow. */
+:root {
+  --sl-color-accent-low: #3d1c06;
+  --sl-color-accent: #f28b3f;
+  --sl-color-accent-high: #ffd9bd;
+  --sl-color-gray-5: #2f3a56;
+  --sl-color-gray-6: #151e38;
+  --sl-color-black: #0d152b;
+
+  --dy-accent: #f28b3f;
+  --dy-accent-ink: #f28b3f;
+  --dy-on-accent: #0d152b;
+  --dy-rule: #263150;
+  --dy-panel: #121b34;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #fdeadd;
+  --sl-color-accent: #a84403;
+  --sl-color-accent-high: #6b2b02;
+  --sl-color-white: #0d152b;
+  --sl-color-gray-5: #cdd4d9;
+  --sl-color-gray-6: #eef1f3;
+  --sl-color-black: #ffffff;
+
+  --dy-accent: #a84403;
+  --dy-accent-ink: #a84403;
+  --dy-on-accent: #ffffff;
+  --dy-rule: #e2e7ea;
+  --dy-panel: #f7f8fa;
+}
