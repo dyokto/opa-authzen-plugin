@@ -79,7 +79,7 @@ brews:
       owner: kanywst
       name: homebrew-tap
       branch: main
-      token: '{{ index .Env "HOMEBREW_TAP_GITHUB_TOKEN" }}'
+      token: '{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}'
     homepage: https://github.com/dyokto/opa-authzen-plugin
     description: "OPA extended with the OpenID AuthZEN Authorization API 1.0"
     license: Apache-2.0
