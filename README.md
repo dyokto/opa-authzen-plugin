@@ -78,7 +78,7 @@ These are our own runs of suite release v5.3.6, not an OpenID certification. `ma
 
 ### Profiles
 
-The Authorization API is final at 1.0, but the two profiles are not. Both are titled Draft 1 upstream, and the `1_0` in their URLs is the document name, not a released version. Support for them is opt-in, and their text can still change.
+The Authorization API is final at 1.0, but the two profiles are not. Both are titled Draft 1 upstream, and the `1_0` in their URLs is the document name, not a released version. Support for them is opt-in, and their text can still change. For Access Request and Approval, [Configuration](docs/configuration.md#access-request-and-approval-profile) says which denial-binding form your topology needs.
 
 ## Documentation
 
