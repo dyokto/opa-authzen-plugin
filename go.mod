@@ -2,7 +2,7 @@ module github.com/dyokto/opa-authzen-plugin
 
 go 1.26.1
 
-toolchain go1.26.12
+toolchain go1.27.5
 
 require (
 	github.com/google/uuid v1.6.0
