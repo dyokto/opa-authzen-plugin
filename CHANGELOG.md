@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.14.1] - 2026-12-30
+
 ### Added
 
 - `make test-certification` runs the OpenID Foundation conformance suite's AuthZEN plans against the plugin's image. The README lists the levels it passes.
