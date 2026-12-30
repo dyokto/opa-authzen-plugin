@@ -1,4 +1,6 @@
-<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/opa-authzen-plugin.png" width="96" alt="opa-authzen-plugin">
+<!-- site:skip -->
+<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/opa-authzen-plugin.png" alt="opa-authzen-plugin" width="150" align="right">
+<!-- /site:skip -->
 
 # opa-authzen-plugin
 
