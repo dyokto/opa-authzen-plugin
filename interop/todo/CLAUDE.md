@@ -44,38 +44,38 @@ make down    # docker compose down
 
 The policy receives AuthZEN-shaped JSON input via the opa-authzen-plugin, which registers AuthZEN routes (`/access/v1/evaluation`, `/access/v1/evaluations`, `/access/v1/search/{subject,resource,action}`, `/.well-known/authzen-configuration`) directly on OPA's HTTP server (port 8181).
 
-**Policy resolution flow:**
+The policy resolves a request in three steps:
 
 1. `input.subject.id` (a base64-encoded PID) is looked up in `data/users.json` to get the user's email and roles
 2. `input.action.name` determines which authorization rule applies
 3. For ownership-scoped actions (`can_update_todo`, `can_delete_todo`), `input.resource.properties.ownerID` is compared against the user's email
 
-**Role model:** Three roles — `admin` (+ `evil_genius` for Rick), `editor`, `viewer`. Admins can do everything. Editors can create todos and update/delete their own. Viewers can only read.
+The roles are `admin` (+ `evil_genius` for Rick), `editor` and `viewer`. Admins can do everything. Editors can create todos and update/delete their own. Viewers can only read.
 
-**Key detail:** The `evil_genius` role grants the same update permissions as `admin` — this is a separate Rego rule in `policy/authzen.rego` needed to pass the interop tests for Rick's update scenarios.
+The `evil_genius` role grants the same update permissions as `admin`, through a separate Rego rule in `policy/authzen.rego`. It is needed to pass the interop tests for Rick's update scenarios.
 
 ## Config
 
 `config.yaml` configures the opa-authzen-plugin: routes to the `authzen` package and reads the `allow` decision. All endpoints are served on OPA's default port (8181). Beyond `path`/`decision` it sets the following, each of which the e2e suite asserts:
 
-- `search` — names the Rego rules backing the Subject/Resource/Action Search APIs (`subject_search`, `resource_search`, `action_search`). Needs plugin 0.3+.
-- `decision_context` — names the `decision_context` rule, returned as the Decision's optional `context` member (spec Section 5.5.1). Needs plugin 0.5+.
-- `capabilities` — operator-supplied PDP capability URNs in the metadata document (Section 9.1.2). Needs plugin 0.4+.
-- `supported_obligations` — opts into the Obligations Core (formerly the Obligations Profile). Needs plugin 0.6+. `capabilities` lists `urn:openid:authzen:capability:obligations` explicitly so the `signed_metadata` claims hold on images that do not add it themselves.
-- `access_request_endpoint` / `jwks_uri` — Access Request and Approval discovery members. Needs plugin 0.7+.
-- `signed_metadata` — a fixture JWT published in the metadata document (Section 9.1.3). Its claims must agree with the keys above or the plugin refuses to start, so change them together. Needs plugin 0.10+.
+- `search` names the Rego rules backing the Subject/Resource/Action Search APIs (`subject_search`, `resource_search`, `action_search`). Needs plugin 0.3+.
+- `decision_context` names the `decision_context` rule, returned as the Decision's optional `context` member (spec Section 5.5.1). Needs plugin 0.5+.
+- `capabilities` lists operator-supplied PDP capability URNs in the metadata document (Section 9.1.2). Needs plugin 0.4+.
+- `supported_obligations` opts into the Obligations Core (formerly the Obligations Profile). Needs plugin 0.6+. `capabilities` lists `urn:openid:authzen:capability:obligations` explicitly so the `signed_metadata` claims hold on images that do not add it themselves.
+- `access_request_endpoint` / `jwks_uri` are the Access Request and Approval discovery members. Needs plugin 0.7+.
+- `signed_metadata` is a fixture JWT published in the metadata document (Section 9.1.3). Its claims must agree with the keys above or the plugin refuses to start, so change them together. Needs plugin 0.10+.
 
 The suite also asserts behavior with no config key behind it: since 0.8, a batch request without an `evaluations` array (or with an empty one) gets the singular `{"decision": ...}` response, and `Content-Type` matches case-insensitively.
 
-`make test-interop` at the repository root runs this suite against the image it just built, overriding `PDP_VERSION`. The pin in the `Makefile` (and the default in `docker-compose.yaml`) only matters for a standalone `make test` here, and must stay at or above the highest of those. When the plugin gains config surface, extend `config.yaml`, `policy/authzen.rego`, and `scripts/test-local.sh` in the same pull request — a feature the plugin ships but this suite never exercises is a feature nothing validates.
+`make test-interop` at the repository root runs this suite against the image it just built, overriding `PDP_VERSION`. The pin in the `Makefile` (and the default in `docker-compose.yaml`) only matters for a standalone `make test` here, and must stay at or above the highest of those. When the plugin gains config surface, extend `config.yaml`, `policy/authzen.rego`, and `scripts/test-local.sh` in the same pull request, so the suite covers every feature the plugin ships.
 
 ## Decision context and obligations
 
-`decision_context` in `policy/authzen.rego` is the union of three parts, each defaulting to `{}` so the plugin can omit `context` when there is nothing to say:
+`decision_context` in `policy/authzen.rego` is the union of three parts, each defaulting to `{}` so the plugin can omit `context` when all are empty:
 
-- `reason_context` — always present; a stable token (`permitted`, `not_permitted`, `unknown_subject`), never prose.
-- `obligation_context` — a `notification` obligation when a privileged subject (admin or `evil_genius`) mutates a todo somebody else owns. Gated on `"obligations" in input.context.supported_mandatory_extensions` (the extension's opt-in) and `"notification" in input.context.supported_obligations` (its per-type negotiation). Without the gate the plugin would withdraw the permit, since it never sends obligations to a PEP that did not opt in.
-- `negotiation_context` — echoes `input.context.supported_obligations` as `negotiated_obligations`. This exists so the e2e suite can observe the plugin's negotiation filter from outside the PDP; without it, "the plugin dropped an unadvertised type before Rego saw it" is unobservable over HTTP.
+- `reason_context` is always present and holds a stable token (`permitted`, `not_permitted`, `unknown_subject`), never prose.
+- `obligation_context` is a `notification` obligation when a privileged subject (admin or `evil_genius`) mutates a todo somebody else owns. Gated on `"obligations" in input.context.supported_mandatory_extensions` (the extension's opt-in) and `"notification" in input.context.supported_obligations` (its per-type negotiation). Without the gate the plugin would withdraw the permit, since it never sends obligations to a PEP that did not opt in.
+- `negotiation_context` echoes `input.context.supported_obligations` as `negotiated_obligations`. It lets the e2e suite check over HTTP that the plugin dropped an unadvertised type before Rego saw it.
 
 The plugin filters `context.supported_obligations` down to the `supported_obligations` list in `config.yaml` before the policy runs, so anything the policy sees in that array is a type this PDP advertises.
 
