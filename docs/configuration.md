@@ -63,6 +63,7 @@ Endpoint URLs in the plain document are built from the request's `Host` and `X-F
 ### What the list changes
 
 The list is advertised as the `supported_obligations` member of the PDP metadata, and `urn:openid:authzen:capability:obligations` is added to `capabilities`, so a PEP can discover the extension and the types it must be prepared to execute. If you also set `signed_metadata`, its `capabilities` claim has to include that URN.
+
 It also filters the PEP's own `context.supported_obligations` array on each request. The extension requires a PDP to ignore any declared value it did not itself advertise, so the plugin removes those before the input reaches Rego, and every entry your policy sees is a type this PDP is configured to issue. A member that is not an array is removed. A PEP that adopted the extension and sent no usable array gets an empty one, which is how the extension says to read the omission.
 
 Finally, it limits the obligations a PEP receives. A PEP adopts the extension by listing `obligations` in `context.supported_mandatory_extensions`. After the policy runs, the plugin applies the extension's PDP outcome rule to the `obligations` member of the Decision context:
