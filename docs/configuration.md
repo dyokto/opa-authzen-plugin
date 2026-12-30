@@ -17,27 +17,64 @@ The plugin is configured under the `plugins.authzen` key in the OPA config file:
 | `jwks_uri`          | string | _(unset)_ | HTTPS URI advertised as `jwks_uri` in the PDP metadata, for verifying signed values issued under that profile |
 | `signed_metadata`   | string | _(unset)_ | Compact JWS advertised as `signed_metadata` in the PDP metadata (spec Section 9.1.3) |
 
+## Search rules
+
 If a `search.*` rule is unset, the corresponding endpoint responds with 501 and is omitted from the PDP metadata (spec Section 9). Each configured rule must be defined in the package given by `path` and return a set/array of entity objects.
 
-When `decision_context` is set, the named rule is evaluated alongside the decision (under the same policy/data snapshot) and its result is returned as the Decision's optional `context` member (spec Section 5.5.1), letting a policy convey reasons, obligations, or other metadata. The rule must evaluate to a JSON object; an undefined result or an empty object omits `context`, and a non-object result fails the request. `decision_context` is unset by default, so responses carry only `decision` unless you opt in.
+The plugin paginates over the entire result set returned by the rule, sorted by the entity's `type`+`id` (or `name` for actions) so page boundaries are stable across requests. The rule runs once per page request. If it can return tens of thousands of candidates, filter inside Rego, because every page pays for the full set.
 
-The decision and its context are evaluated in a single query, so they come from one evaluation of one policy/data snapshot. A rule both depend on — typically when the decision is derived from the context — is evaluated once per decision, and so is every builtin it calls: an `http.send` to an external PIP, or a relationship check against an external store, is made once, and the context always describes the evaluation that produced the decision. In a batch with `deny_on_first_deny` or `permit_on_first_permit`, the item that ends the batch is answered with the plugin's reason context, so the `decision_context` rule is not evaluated for it.
+## Decision context
 
-The AuthZEN core specification registers no capability URNs of its own (the IANA "AuthZEN Policy Decision Point Capabilities" registry is populated by profiles and vendors), so `capabilities` is operator-supplied. Each entry must be a URN (start with `urn:`); the list is omitted from the metadata when empty. A deployment running the [Access Request and Approval profile](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) advertises `urn:openid:authzen:capability:access-request` here — see [below](#access-request-and-approval-profile).
+When `decision_context` is set, the result of the named rule is returned as the Decision's optional `context` member (spec Section 5.5.1), for reasons, obligations or other metadata. The rule must evaluate to a JSON object. An undefined result or an empty object omits `context`, and a non-object result fails the request. When `decision_context` is unset, responses carry only `decision`.
 
-`signed_metadata` is a JWT that asserts PDP metadata values as claims, signed or MACed with JWS and carrying an `iss` claim (spec Section 9.1.3). A PEP that supports it must prefer the signed values over the plain ones. The plugin holds no key and does not sign it: sign the JWT outside the plugin and paste the compact serialization into the config. At startup the plugin rejects a value that is not a three-part base64url JWS on one line, has no signature, has a missing or `none` `alg`, has a missing or empty `iss`, or contains a `signed_metadata` claim. It also rejects claims that disagree with the config: `capabilities` and `supported_obligations` must be string arrays holding the configured values, `access_request_endpoint` and `jwks_uri` must be the configured strings, and a `search_*_endpoint` claim must be a string and requires that search to be configured. The signature itself is not verified. Endpoint URLs in the plain document are built from the request's `Host` and `X-Forwarded-*` headers, so a PEP that needs them pinned should read them from the signed claims.
+The decision and its context are evaluated in a single query, against one policy/data snapshot. A rule that both depend on is evaluated once per decision, and so is every builtin it calls, such as an `http.send` to an external PIP. The context therefore always describes the evaluation that produced the decision.
+
+In a batch with `deny_on_first_deny` or `permit_on_first_permit`, the item that ends the batch is answered with the plugin's reason context, so the `decision_context` rule is not evaluated for it. With `supported_obligations` set, the rule is still evaluated for that item, because its obligations are kept next to the reason.
+
+## Capabilities
+
+The AuthZEN core specification registers no capability URNs of its own (the IANA "AuthZEN Policy Decision Point Capabilities" registry is populated by profiles and vendors), so `capabilities` is operator-supplied. Each entry must be a URN (start with `urn:`); the list is omitted from the metadata when empty. A deployment running the [Access Request and Approval profile](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) advertises `urn:openid:authzen:capability:access-request` here (see [below](#access-request-and-approval-profile)).
+
+## Signed metadata
+
+`signed_metadata` is a JWT that asserts PDP metadata values as claims, signed or MACed with JWS and carrying an `iss` claim (spec Section 9.1.3). A PEP that supports it must prefer the signed values over the plain ones. The plugin holds no key, so sign the JWT outside the plugin and paste the compact serialization into the config.
+
+At startup the plugin rejects a value that:
+
+- is not a three-part base64url JWS on one line
+- has no signature, or a missing or `none` `alg`
+- has a missing or empty `iss`
+- contains a `signed_metadata` claim
+
+It also rejects claims that disagree with the config:
+
+- `capabilities` and `supported_obligations` must be string arrays holding the configured values
+- `access_request_endpoint` and `jwks_uri` must be the configured strings
+- a `search_*_endpoint` claim must be a string and requires that search to be configured
+
+The signature itself is not verified.
+
+Endpoint URLs in the plain document are built from the request's `Host` and `X-Forwarded-*` headers, so a PEP that needs them pinned should read them from the signed claims.
 
 ## Obligations Core
 
-`supported_obligations` opts the PDP into the [AuthZEN Obligations Core (Draft 1)](https://openid.github.io/authzen/authzen-obligations-core-1_0.html). Set it to the Obligation Types your policies may issue — a type from the [Standard Types Profile](https://openid.github.io/authzen/authzen-obligations-standard-types-profile-1_0.html) (`step-up`, `notification`, `session_termination`) or the literal `custom`. The "AuthZEN Obligation Types" registry is IANA "Specification Required" and therefore extensible, so unregistered values are accepted; only empty entries are rejected at startup.
+`supported_obligations` opts the PDP into the [AuthZEN Obligations Core (Draft 1)](https://openid.github.io/authzen/authzen-obligations-core-1_0.html). Set it to the Obligation Types your policies may issue: a type from the [Standard Types Profile](https://openid.github.io/authzen/authzen-obligations-standard-types-profile-1_0.html) (`step-up`, `notification`, `session_termination`) or the literal `custom`. The "AuthZEN Obligation Types" registry is IANA "Specification Required" and therefore extensible, so unregistered values are accepted; only empty entries are rejected at startup.
 
-The list does three things.
+### What the list changes
 
-- It is advertised as the `supported_obligations` member of the PDP metadata, and `urn:openid:authzen:capability:obligations` is added to `capabilities`, so a PEP can discover the extension and the types it must be prepared to execute. If you also set `signed_metadata`, its `capabilities` claim has to include that URN.
-- It bounds the PEP's own `context.supported_obligations` array on each request. The extension requires a PDP to ignore any declared value it did not itself advertise, so the plugin filters the member before the input reaches Rego, and your policy can trust every entry is a type this PDP is configured to issue. A member that is not an array is removed. A PEP that adopted the extension (below) and sent no usable array gets an empty one, which is how the extension says to read the omission.
-- It bounds what leaves the PDP. A PEP adopts the extension by listing `obligations` in `context.supported_mandatory_extensions`. After the policy runs, the plugin applies the extension's PDP outcome rule to the `obligations` member of the Decision context: a PEP that has not adopted the extension never receives it, and if the policy required an obligation the decision becomes a deny; an adopting PEP never receives an obligation whose `type` it did not list, and if the policy required one the decision becomes a deny that keeps only the listed ones. An empty `obligations` array requires nothing: it is removed and the decision stands, since the extension only allows a non-empty array.
+The list is advertised as the `supported_obligations` member of the PDP metadata, and `urn:openid:authzen:capability:obligations` is added to `capabilities`, so a PEP can discover the extension and the types it must be prepared to execute. If you also set `signed_metadata`, its `capabilities` claim has to include that URN.
 
-The obligations themselves ride in the Decision `context`, which the `decision_context` rule supplies, so a policy issuing obligations sets both keys:
+It also filters the PEP's own `context.supported_obligations` array on each request. The extension requires a PDP to ignore any declared value it did not itself advertise, so the plugin removes those before the input reaches Rego, and every entry your policy sees is a type this PDP is configured to issue. A member that is not an array is removed. A PEP that adopted the extension and sent no usable array gets an empty one, which is how the extension says to read the omission.
+
+Finally, it limits the obligations a PEP receives. A PEP adopts the extension by listing `obligations` in `context.supported_mandatory_extensions`. After the policy runs, the plugin applies the extension's PDP outcome rule to the `obligations` member of the Decision context:
+
+- A PEP that has not adopted the extension never receives the member. If the policy required an obligation, the decision becomes a deny.
+- An adopting PEP never receives an obligation whose `type` it did not list. If the policy required one, the decision becomes a deny that keeps only the listed ones.
+- An empty `obligations` array is removed and the decision stands, since the extension only allows a non-empty array.
+
+### Issuing obligations
+
+Obligations are returned in the Decision `context`, which the `decision_context` rule supplies, so a policy issuing obligations sets both keys:
 
 ```yaml
 plugins:
@@ -61,21 +98,27 @@ obligations_ctx := {"obligations": [{
 }
 ```
 
-Because the plugin enforces the outcome rule, the policy does not have to check `supported_mandatory_extensions` itself; checking `supported_obligations` lets it pick a type the PEP can execute instead of ending in a deny. In a batch, the rule runs per evaluation, and a result that ends the batch under `deny_on_first_deny` or `permit_on_first_permit` keeps its `obligations` next to the reason. In Search, a result entity may carry its own `context` with `obligations`; the rule runs per result, and a result whose obligations the PEP may not receive is left out of the results, as if access to it had been denied.
+Because the plugin enforces the outcome rule, the policy does not have to check `supported_mandatory_extensions` itself; checking `supported_obligations` lets it pick a type the PEP can execute instead of ending in a deny.
+
+In a batch, the outcome rule runs per evaluation, and a result that ends the batch under `deny_on_first_deny` or `permit_on_first_permit` keeps its `obligations` next to the reason. In Search, a result entity may carry its own `context` with `obligations`; the rule runs per result, and a result whose obligations the PEP may not receive is left out of the results, as if access to it had been denied.
+
+### Authenticating the PEP
 
 The opt-in changes what a PEP receives, so the extension requires the PDP to honor it only from an authenticated PEP. The plugin does not authenticate callers itself. Run OPA with `--authentication` and `--authorization`, which cover the AuthZEN endpoints too, or put an authenticating proxy (mTLS, for example) in front of it. A PEP that forwards its own callers' `context` unchecked lets them forge the opt-in.
 
-Leaving `supported_obligations` unset means the PDP does not implement the extension: the metadata member is omitted, request context reaches the policy untouched, and the Decision context is returned as the policy wrote it. If your policy already reads `input.context.supported_obligations` for its own purposes, note that opting in changes what it sees.
+### When it is unset
 
-The plugin paginates over the **entire** result set returned by the Rego rule, sorting by the entity's `type`+`id` (or `name` for actions) so page boundaries are stable across requests. If your search rules can return very large candidate sets (tens of thousands), prefer filtering inside Rego rather than relying on the plugin's per-page slicing — the rule still runs once per page request, so heavy candidate sets are paid for every call.
+Leaving `supported_obligations` unset means the PDP does not implement the extension: the metadata member is omitted, request context reaches the policy untouched, and the Decision context is returned as the policy wrote it. If your policy already reads `input.context.supported_obligations` for its own purposes, note that opting in changes what it sees.
 
 ## Access Request and Approval Profile
 
-The [Access Request and Approval Profile (Draft 1)](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) turns a denial into something a PEP can act on: the PDP marks a denial as _requestable_, and the PEP submits an access request that a human or workflow can approve.
+The [Access Request and Approval Profile (Draft 1)](https://openid.github.io/authzen/authzen-access-request-approval-profile-1_0.html) lets the PDP mark a denial as _requestable_, so the PEP can submit an access request for a human or workflow to approve.
 
-**This plugin implements the PDP discovery half of the profile, not the Access Request Service.** That split is one the profile itself allows — the Access Request Endpoint "MAY be hosted by the PDP itself, by a service trusted by the PDP, or by an independent service operating with delegated authority from the PDP". The endpoint, the Task Status Endpoint, and the approval workflow behind them are stateful, OAuth-protected services; this plugin advertises where they live and lets your policy emit the requestable-denial hint.
+This plugin implements PDP discovery for the profile. It does not implement the Access Request Service. The profile allows that split: the Access Request Endpoint "MAY be hosted by the PDP itself, by a service trusted by the PDP, or by an independent service operating with delegated authority from the PDP". The endpoint, the Task Status Endpoint, and the approval workflow behind them are stateful, OAuth-protected services that run elsewhere. The plugin advertises where they are and lets your policy emit the requestable-denial hint.
 
-Two config keys feed the PDP metadata document:
+### Discovery keys
+
+`access_request_endpoint` and `jwks_uri` are published in the PDP metadata document:
 
 ```yaml
 plugins:
@@ -87,9 +130,15 @@ plugins:
       - "urn:openid:authzen:capability:access-request"
 ```
 
-Both must be `https://` URIs with a host; a bad value fails at startup rather than being published to every PEP that reads the metadata. Both are unset by default and omitted from the metadata when unset — and the absence of `access_request_endpoint` is exactly how a PEP learns this PDP advertises no Access Request Endpoint. `jwks_uri` is only needed when the deployment issues signed values under the profile, such as a JWS `binding_token`, so it can be left unset while the endpoint is advertised — but see the binding forms below: a deployment whose Access Request Service is independent of the PDP has to issue that token, and therefore has to publish the key.
+Both must be `https://` URIs with a host; a bad value fails at startup. Both are unset by default and omitted from the metadata when unset. A PEP that finds no `access_request_endpoint` in the metadata knows that this PDP advertises no Access Request Endpoint.
 
-The requestable-denial hint itself is policy output, carried by the existing `decision_context` rule. The example below binds the denial by reference, so it assumes the shared-state topology described under the binding forms: something outside the plugin must record what the Access Request Service will later resolve from `evaluation_id`, since a stateless OPA records nothing.
+`jwks_uri` is only needed when the deployment issues signed values under the profile, such as a JWS `binding_token`. A deployment whose Access Request Service is independent of the PDP has to issue that token (see [Denial binding](#denial-binding)), and therefore has to publish the key.
+
+### Requestable denials
+
+The requestable-denial hint is policy output, returned by the `decision_context` rule. Emit `context.access_request` **only** when an Access Request Endpoint is actually able to process the request: the profile makes the presence of that object the sole signal that a denial is requestable.
+
+The example binds the denial by reference, so it assumes the Access Request Service shares state with the PDP. Something outside the plugin must record what the service will later resolve from `evaluation_id`, since a stateless OPA records nothing.
 
 ```rego
 package authzen
@@ -107,7 +156,20 @@ denial_ctx := {
 }
 ```
 
-The profile requires `expires_at` on every requestable denial, and requires denial-binding material in at least one of two forms, and which form is available to you depends on your topology. A stable `evaluation_id` binds _by reference_ and applies only where the Access Request Service resolves it against state shared with, or delegated by, the PDP; a signed `binding_token` binds _by value_ and works in any topology. Where the Access Request Service is independent of the PDP, the profile requires the `binding_token` form and requires that token to be self-contained — carrying the denied Subject, Resource, Action, and authorization-relevant Context inline or as a `binding_hash` — because a stateless PDP keeps no decision state for an independent service to fetch. A `binding_token` carrying only an `evaluation_id` does not satisfy that requirement. Emitting both forms is allowed and is worth doing: the profile still recommends a stable `context.evaluation_id`, and when a `binding_token` is present that identifier stops being a binding form and serves as a correlation and audit identifier instead. Both values come from your policy or a PDP-side signer; the plugin passes the `decision_context` object through unchanged and does not synthesize, sign, or validate them, so a deployment that needs the `binding_token` form must sign it outside the plugin and publish the verification key at `jwks_uri`. Emit `context.access_request` **only** when an Access Request Endpoint is actually able to process the request — the profile makes the presence of that object the sole signal that a denial is requestable.
+### Denial binding
+
+The profile requires `expires_at` on every requestable denial, and denial-binding material in at least one of two forms:
+
+| Form | Binds | Works when |
+| --- | --- | --- |
+| A stable `evaluation_id` | by reference | The Access Request Service resolves it against state shared with, or delegated by, the PDP |
+| A signed `binding_token` | by value | Any topology |
+
+Where the Access Request Service is independent of the PDP, the profile requires a self-contained `binding_token`, because a stateless PDP keeps no decision state for the service to fetch. The token must carry the denied Subject, Resource, Action and authorization-relevant Context, inline or as a `binding_hash`. A `binding_token` carrying only an `evaluation_id` does not satisfy that requirement.
+
+Emitting both forms is allowed, and the profile still recommends a stable `context.evaluation_id` alongside a `binding_token`. The identifier then stops being a binding form and serves for correlation and audit.
+
+Both values come from your policy or a PDP-side signer. The plugin passes the `decision_context` object through unchanged and does not synthesize, sign, or validate them, so a deployment that needs the `binding_token` form must sign it outside the plugin and publish the verification key at `jwks_uri`.
 
 ## Decision logs
 

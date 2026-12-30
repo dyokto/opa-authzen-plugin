@@ -31,4 +31,4 @@ PRs will be merged when:
 
 ## Release Process
 
-Releases follow semantic versioning. Version tags are in the format `v<major>.<minor>.<patch>`. See [ROADMAP.md](./_roadmap/ROADMAP.md) for the release versioning strategy.
+Releases follow semantic versioning. Version tags are in the format `v<major>.<minor>.<patch>`. The release steps are in [RELEASE.md](RELEASE.md).

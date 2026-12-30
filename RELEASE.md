@@ -71,7 +71,7 @@ Release artifacts are signed with [Sigstore](https://www.sigstore.dev/) keyless 
 
 The repository moved from `kanywst/opa-authzen-plugin` to `dyokto/opa-authzen-plugin` after v0.12.1. For v0.12.1 and earlier, the signer identity and the image both name the old owner: replace `dyokto` with `kanywst` in the image name and in each `--certificate-identity-regexp` below, for example `'^https://github\.com/kanywst/opa-authzen-plugin/\.github/workflows/publish\.yaml@refs/tags/v'`. The release body of every version already carries the right commands.
 
-Binaries — verify the signature on `checksums.txt` first, then check the binary against it. The signature and its certificate travel together in `checksums.txt.sigstore.json`, a Sigstore bundle:
+For the binaries, verify the signature on `checksums.txt` first, then check the binary against it. The signature and its certificate travel together in `checksums.txt.sigstore.json`, a Sigstore bundle:
 
 ```bash
 cosign verify-blob checksums.txt \
@@ -90,7 +90,7 @@ cosign verify ghcr.io/dyokto/opa-authzen-plugin:X.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-Bill of materials — the image carries a BuildKit-generated SPDX SBOM and a SLSA provenance attestation, and the GitHub Release carries an SBOM of the source module as `opa_authzen_sbom.spdx.json`:
+The image carries a BuildKit-generated SPDX SBOM and a SLSA provenance attestation, and the GitHub Release carries an SBOM of the source module as `opa_authzen_sbom.spdx.json`:
 
 ```bash
 docker buildx imagetools inspect ghcr.io/dyokto/opa-authzen-plugin:X.Y.Z --format '{{ json .SBOM }}'

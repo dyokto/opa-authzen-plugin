@@ -2,9 +2,9 @@
 
 An OPA + Rego PDP implementation for the [OpenID AuthZEN interop](https://authzen-interop.net/) Todo scenario, served by this plugin. It used to live in the separate `kanywst/opa-authzen-interop` repository; it moved here so that a plugin change and the e2e assertions covering it land in the same pull request.
 
-- **Spec:** [Authorization API 1.0](https://openid.github.io/authzen/)
-- **Interop site:** [authzen-interop.net](https://authzen-interop.net)
-- **Test harness:** [openid/authzen/interop/authzen-todo-backend](https://github.com/openid/authzen/tree/main/interop/authzen-todo-backend)
+- Spec: [Authorization API 1.0](https://openid.github.io/authzen/)
+- Interop site: [authzen-interop.net](https://authzen-interop.net)
+- Test harness: [openid/authzen/interop/authzen-todo-backend](https://github.com/openid/authzen/tree/main/interop/authzen-todo-backend)
 
 Requires opa-authzen-plugin **0.10 or newer**: the config here enables Search (0.3), capability URNs in the PDP metadata (0.4), decision context (0.5), the Obligations Profile (0.6), the Access Request and Approval discovery members (0.7), and signed metadata (0.10). The e2e suite also asserts two 0.8 behaviors: the singular response to a batch request without evaluations, and case-insensitive `Content-Type` matching.
 
@@ -80,7 +80,7 @@ The metadata document also advertises a `capabilities` array (spec Section 9.1.2
 
 ## Decision context and obligations
 
-`config.yaml` sets `decision_context: decision_context`, so every Decision carries the optional `context` member (spec Section 5.5.1) built by the rule of the same name in `policy/authzen.rego`. It always includes a short machine-readable `reason` — `permitted`, `not_permitted`, or `unknown_subject` — so a PEP can branch without parsing prose.
+`config.yaml` sets `decision_context: decision_context`, so every Decision carries the optional `context` member (spec Section 5.5.1) built by the rule of the same name in `policy/authzen.rego`. It always includes a short machine-readable `reason` (`permitted`, `not_permitted`, or `unknown_subject`) so a PEP can branch without parsing prose.
 
 The scenario also implements the [AuthZEN Obligations Core](https://openid.github.io/authzen/authzen-obligations-core-1_0.html). When a privileged subject (admin or `evil_genius`) updates or deletes a todo somebody else owns, and the PEP adopted the extension (`"supported_mandatory_extensions": ["obligations"]` in the request context) and listed `notification` in `supported_obligations`, the permit carries a `notification` obligation naming the owner to be told:
 
