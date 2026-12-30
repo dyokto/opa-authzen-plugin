@@ -1,21 +1,14 @@
 # Example Usage
 
-This directory contains example configuration and policy files for opa-authzen-plugin.
-
-## Examples
+Example configuration and policy files for opa-authzen-plugin.
 
 | Directory                          | Description                                              |
 | ---------------------------------- | -------------------------------------------------------- |
-| [Basic](./README.md#files)         | Simple RBAC + context-based policy (this file)           |
+| [Basic](#running)                  | Simple RBAC + context-based policy (this file)           |
 | [todo/](./todo/)                   | AuthZEN Interop Todo scenario (RBAC + resource ownership) |
 | [abac/](./abac/)                   | Attribute-Based Access Control (clearance, department)    |
 | [envoy-gateway/](./envoy-gateway/) | Envoy proxy + AuthZEN PDP integration (docker compose)    |
 | [kubernetes/](./kubernetes/)       | Deployment + Service with kustomize, smoke-tested on kind |
-
-## Files
-
-- `config.yaml` — OPA configuration with the AuthZEN plugin enabled
-- `policy.rego` — Example Rego policy for AuthZEN evaluation
 
 ## Running
 
@@ -94,7 +87,7 @@ curl -s -X POST http://localhost:8181/access/v1/evaluations \
 
 ### Evaluation Semantics (Section 7.1.2.1)
 
-#### `deny_on_first_deny` — stop on first denial
+#### `deny_on_first_deny`: stop on first denial
 
 ```bash
 curl -s -X POST http://localhost:8181/access/v1/evaluations \
@@ -113,7 +106,7 @@ curl -s -X POST http://localhost:8181/access/v1/evaluations \
 # Third evaluation is never executed.
 ```
 
-#### `permit_on_first_permit` — stop on first permit
+#### `permit_on_first_permit`: stop on first permit
 
 ```bash
 curl -s -X POST http://localhost:8181/access/v1/evaluations \
