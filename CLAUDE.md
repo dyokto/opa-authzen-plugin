@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-An OPA plugin (OPA-AuthZEN) that implements the [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html) as a native OPA plugin. It registers AuthZEN endpoints (`/access/v1/evaluation`, `/access/v1/evaluations`, `/.well-known/authzen-configuration`) on OPA's own HTTP server using OPA's `ExtraRoute` extension point.
+An OPA plugin that implements the [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html). It registers AuthZEN endpoints (`/access/v1/evaluation`, `/access/v1/evaluations`, `/.well-known/authzen-configuration`) on OPA's own HTTP server using OPA's `ExtraRoute` extension point.
 
 ## Prerequisites
 
-Go 1.26.1+, and nothing else to build or test. Lint and license tooling is pinned separately from `go.mod` — see the tool version variables at the top of the `Makefile`.
+Go 1.26.1+, and nothing else to build or test. Lint and license tooling is pinned separately from `go.mod`; see the tool version variables at the top of the `Makefile`.
 
 ## Commands
 
@@ -56,28 +56,24 @@ make licenses    # go-licenses check ./...
 
 ## Architecture
 
-Three-layer structure with a thin public API:
-
-- **`cmd/opa-authzen-plugin/main.go`** — Entry point. Registers the plugin factory with OPA's runtime, then delegates to OPA's root command. This binary *is* OPA with the AuthZEN plugin compiled in.
-- **`plugin/plugin.go`** — Public plugin interface. Exports `PluginName` and `Factory` (implements `plugins.Factory`). Thin wrapper that delegates to `internal`.
-- **`internal/internal.go`** — All plugin logic: config parsing, HTTP handlers for evaluation/evaluations/well-known endpoints, OPA policy evaluation via `rego.New()`, batch semantics (execute_all, deny_on_first_deny, permit_on_first_permit), request validation, and field merging for batch defaults (Section 7.1.1).
-- **`internal/decision_log.go`** — Writes each evaluated decision to OPA's decision log (`logs.Lookup`), since OPA's server does not log `ExtraRoute` handlers. A no-op when `decision_logs` is not configured.
-
-The `plugin` package exists so users can import the factory without depending on internal implementation details.
+- `cmd/opa-authzen-plugin/main.go` registers the plugin factory with OPA's runtime, then delegates to OPA's root command. The binary is OPA with the AuthZEN plugin compiled in.
+- `plugin/plugin.go` is the public interface. It exports `PluginName` and `Factory` (implements `plugins.Factory`) and delegates to `internal`, so users can import the factory without depending on implementation details.
+- `internal/internal.go` holds the plugin logic: config parsing, HTTP handlers for evaluation/evaluations/well-known endpoints, OPA policy evaluation via `rego.New()`, batch semantics (execute_all, deny_on_first_deny, permit_on_first_permit), request validation, and field merging for batch defaults (Section 7.1.1).
+- `internal/decision_log.go` writes each evaluated decision to OPA's decision log (`logs.Lookup`), since OPA's server does not log `ExtraRoute` handlers. A no-op when `decision_logs` is not configured.
 
 ## Configuration
 
 Plugin is configured under `plugins.authzen` in OPA's config YAML:
 
-- `path` (default: `"authzen"`) — OPA package path to query
-- `decision` (default: `"allow"`) — Rule name that produces the boolean decision
+- `path` (default: `"authzen"`): OPA package path to query
+- `decision` (default: `"allow"`): rule name that produces the boolean decision
 
-Policy must be in `package <path>` and define a rule named `<decision>`.
+Policy must be in `package <path>` and define a rule named `<decision>`. The other keys are in `docs/configuration.md`.
 
 ## Key Conventions
 
-- All tests use `httptest.NewRecorder` and a helper `testPlugin()` function defined in the test file — no external test infrastructure needed.
-- The AuthZEN spec section numbers are referenced in comments throughout (e.g., "Section 7.1.1", "Section 11.7") — preserve these references when modifying code.
+- All tests use `httptest.NewRecorder` and a helper `testPlugin()` function defined in the test file. No external test infrastructure is needed.
+- The AuthZEN spec section numbers are referenced in comments throughout (e.g., "Section 7.1.1", "Section 11.7"). Preserve these references when modifying code.
 - `json.RawMessage` is used for request fields to defer unmarshalling and support the default-merging pattern in batch evaluations.
 - All commits must include DCO sign-off (`git commit -s`).
 
@@ -87,8 +83,6 @@ Releases are cut by pushing a `v*` tag. `post-tag.yaml` runs GoReleaser (`.gorel
 
 Tags are plain SemVer (`vX.Y.Z`). `build/get-opa-version.sh` and `build/get-plugin-rev.sh` compute the `<opa_version>-authzen-<N>` scheme that `RELEASE.md` commits to adopting if the project is donated to the `open-policy-agent` org; nothing uses them today.
 
-## Directories
+## Local scratch space
 
-- `example/` — Working examples including OPA config, policy files, and an Envoy Gateway integration with ext-authz bridge.
-
-Paths matching `_*` are gitignored local scratch space and are absent from a fresh checkout — nothing in the build, tests, or CI depends on them. If a local `_contexts/authzen/` exists it holds a copy of the AuthZEN spec source; otherwise read the spec from the URL above.
+Paths matching `_*` are gitignored and absent from a fresh checkout; nothing in the build, tests, or CI depends on them. If a local `_contexts/authzen/` exists it holds a copy of the AuthZEN spec source; otherwise read the spec from the URL above.
