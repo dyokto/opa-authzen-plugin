@@ -1,1 +1,9 @@
 * @kanywst
+
+# No owner: Dependabot updates only these, and they merge once CI passes.
+/go.mod
+/go.sum
+/Dockerfile
+/website/package.json
+/website/package-lock.json
+/.github/workflows/
