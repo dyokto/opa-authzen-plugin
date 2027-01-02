@@ -20,9 +20,11 @@ opa-authzen-plugin is an [Open Policy Agent](https://www.openpolicyagent.org/) b
 
 ## Quick start
 
-The [quick start](docs/quickstart.md) installs a release binary, the container image or the Go module, starts it with the policy in [example/](example/), and sends one denied and one allowed evaluation request. Docs site: <https://dyokto.github.io/opa-authzen-plugin/>.
+The [quick start](docs/quickstart.md) installs the Homebrew formula, a release binary, the container image or the Go module, starts it with the policy in [example/](example/), and sends one denied and one allowed evaluation request. Docs site: <https://dyokto.github.io/opa-authzen-plugin/>.
 
 ```bash
+git clone https://github.com/dyokto/opa-authzen-plugin
+cd opa-authzen-plugin
 make build
 ./opa-authzen-plugin run --server --config-file example/config.yaml example/policy.rego
 ```
