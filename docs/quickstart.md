@@ -6,6 +6,14 @@ Start opa-authzen-plugin with the example policy from this repository, then send
 
 <!-- tabs -->
 
+### Homebrew
+
+macOS and Linux, prebuilt binary.
+
+```sh
+brew install kanywst/tap/opa-authzen-plugin
+```
+
 ### Linux and macOS binary
 
 Releases ship bare binaries, not archives: `opa_authzen_linux_amd64`, `opa_authzen_linux_arm64`, `opa_authzen_darwin_amd64`, `opa_authzen_darwin_arm64` and `opa_authzen_windows_amd64.exe`, from the [releases page](https://github.com/dyokto/opa-authzen-plugin/releases).
@@ -20,14 +28,14 @@ sudo install opa_authzen_linux_amd64 /usr/local/bin/opa-authzen-plugin
 Multi-arch (`linux/amd64`, `linux/arm64`) at `ghcr.io/dyokto/opa-authzen-plugin`, tagged with the release version without the `v`.
 
 ```sh
-docker pull ghcr.io/dyokto/opa-authzen-plugin:0.13.0
+docker pull ghcr.io/dyokto/opa-authzen-plugin:0.14.1
 ```
 
 The image's entrypoint is the plugin binary. In [Start the server](#start-the-server), run the container below instead of the `opa-authzen-plugin run` line, and stop it with `docker rm -f authzen` at the end. `--addr 0.0.0.0:8181` is needed because OPA binds `localhost` by default, which a published port cannot reach.
 
 ```sh
 docker run -d --name authzen -p 8181:8181 -v "$PWD/example:/example:ro" \
-  ghcr.io/dyokto/opa-authzen-plugin:0.13.0 \
+  ghcr.io/dyokto/opa-authzen-plugin:0.14.1 \
   run --server --addr 0.0.0.0:8181 --config-file /example/config.yaml /example/policy.rego
 ```
 
@@ -41,11 +49,11 @@ go install github.com/dyokto/opa-authzen-plugin/cmd/opa-authzen-plugin@latest
 
 <!-- /tabs -->
 
-The binary is OPA with the AuthZEN plugin compiled in, so it has every `opa` subcommand. `version` prints the version of OPA it is built on (OPA 1.23.0 for v0.13.0), not the plugin release:
+The binary is OPA with the AuthZEN plugin compiled in, so it has every `opa` subcommand. `version` prints the version of OPA it is built on (OPA 1.23.3 for v0.14.1), not the plugin release:
 
 ```console
 $ opa-authzen-plugin version
-Version: 1.23.0
+Version: 1.23.3
 ...
 ```
 
@@ -170,11 +178,11 @@ $ cosign verify-blob checksums.txt \
 Verified OK
 $ sha256sum --check --ignore-missing checksums.txt
 opa_authzen_linux_amd64: OK
-$ cosign verify ghcr.io/dyokto/opa-authzen-plugin:0.13.0 \
+$ cosign verify ghcr.io/dyokto/opa-authzen-plugin:0.14.1 \
     --certificate-identity-regexp '^https://github\.com/dyokto/opa-authzen-plugin/\.github/workflows/publish\.yaml@refs/tags/v' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
 
-Verification for ghcr.io/dyokto/opa-authzen-plugin:0.13.0 --
+Verification for ghcr.io/dyokto/opa-authzen-plugin:0.14.1 --
 The following checks were performed on each of these signatures:
   - The cosign claims were validated
   - Existence of the claims in the transparency log was verified offline
